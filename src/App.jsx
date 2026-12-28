@@ -608,10 +608,6 @@ function App() {
               <p>Добавьте дело вручную или голосом в чате</p>
             </div>
           )}
-          <button className="addline" onClick={newTask}>
-            <Plus />
-            Добавить задачу
-          </button>
           {finished.length > 0 && status === 'active' && (
             <>
               <button className="finished" onClick={() => done(!completed)}>

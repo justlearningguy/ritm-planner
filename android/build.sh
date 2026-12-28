@@ -13,8 +13,9 @@ mkdir -p android/build
 work=$(mktemp -d android/build/apk.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work"/{test,classes,res/drawable-nodpi}
-javac -encoding UTF-8 -d "$work/test" android/src/AlarmQueue.java android/tests/AlarmQueueTest.java
+javac -encoding UTF-8 -d "$work/test" android/src/Release.java android/tests/ReleaseTest.java android/src/AlarmQueue.java android/tests/AlarmQueueTest.java
 java -ea -cp "$work/test" ru.ritm.planner.AlarmQueueTest
+java -ea -cp "$work/test" ru.ritm.planner.ReleaseTest
 cp dist/512.png "$work/res/drawable-nodpi/ritm.png"
 "$tools/aapt2" compile --dir android/res -o "$work/icons.zip"
 "$tools/aapt2" compile --dir "$work/res" -o "$work/launcher.zip"

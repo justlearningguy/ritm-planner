@@ -570,19 +570,12 @@ main {
 .p1 {
   color: #6aa0cf;
 }
-.addline,
 .finished {
   color: var(--muted);
   margin-top: 8px;
   display: flex;
   gap: 10px;
   padding-left: 4px;
-}
-.addline {
-  color: var(--accent);
-  font-weight: 500;
-}
-.finished {
   font-size: 14px;
 }
 .empty,

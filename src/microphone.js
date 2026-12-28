@@ -18,7 +18,7 @@ export function parkMic(stream) {
   if (document.hidden) releaseMic()
   else expiry = setTimeout(releaseMic, 12000)
 }
-export function openMic() {
+export function openMic(stillHolding) {
   const track = spare?.getAudioTracks()[0]
   if (track?.readyState === 'live' && !track.muted) {
     clearTimeout(expiry)
@@ -28,15 +28,23 @@ export function openMic() {
     return stream
   }
   releaseMic()
-  return navigator.mediaDevices.getUserMedia({
-    audio: {
-      channelCount: { ideal: 1 },
-      latency: { ideal: 0.01 },
-      echoCancellation: { ideal: true },
-      noiseSuppression: { ideal: true },
-      autoGainControl: { ideal: true },
-    },
-  })
+  return navigator.mediaDevices
+    .getUserMedia({
+      audio: {
+        channelCount: { ideal: 1 },
+        latency: { ideal: 0.01 },
+        echoCancellation: { ideal: true },
+        noiseSuppression: { ideal: true },
+        autoGainControl: { ideal: true },
+      },
+    })
+    .catch((error) => {
+      const retryable =
+        ['NotReadableError', 'AbortError', 'OverconstrainedError', 'TrackStartError'].includes(error.name) ||
+        (error.name === 'Error' && /could(n't| not) start audio source/i.test(error.message))
+      if (!retryable || !stillHolding()) throw error
+      return navigator.mediaDevices.getUserMedia({ audio: true })
+    })
 }
 export function recorder(stream) {
   const mime = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((t) =>

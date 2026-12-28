@@ -1,8 +1,8 @@
 # Ритм
 
-Русскоязычный личный планировщик с PWA, локальным календарём, чатом и диктовкой. На одном сервере размещается одно личное пространство. Регистрация и Google Calendar для локальной работы не нужны.
+[Открыть Ритм на GitHub Pages](https://justlearningguy.github.io/ritm-planner/) · [Скачать APK](https://github.com/justlearningguy/ritm-planner/releases/latest/download/ritm.apk) · [Инструкция по сборке Android](android/README.md)
 
-[Открыть Ритм](https://justlearningguy.github.io/ritm-planner/) · [Скачать APK](https://github.com/justlearningguy/ritm-planner/raw/refs/heads/main/ritm.apk) · [Инструкция по сборке Android](android/README.md)
+Русскоязычный личный планировщик с PWA, локальным календарём, чатом и диктовкой. На одном сервере размещается одно личное пространство. Регистрация и Google Calendar для локальной работы не нужны.
 
 ## Где работают напоминания
 

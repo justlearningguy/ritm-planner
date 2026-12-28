@@ -164,10 +164,43 @@ try {
     }, speech)
     const m = await btn('Микрофон').boundingBox()
     await page.mouse.move(m.x + 12, m.y + 12)
+    if (apk) {
+      await page.evaluate(() => {
+        const capture = navigator.mediaDevices.getUserMedia
+        window.requests = []
+        navigator.mediaDevices.getUserMedia = async (options) => {
+          window.requests.push(options)
+          if (window.mode === 'deny') throw new DOMException('Denied', 'NotAllowedError')
+          if (window.mode === 'release') await new Promise((resolve) => (window.finishRequest = resolve))
+          if (window.mode === 'retry' && options.audio === true) return capture()
+          throw new DOMException('Could not start audio source', 'NotReadableError')
+        }
+        window.mode = 'deny'
+      })
+      await page.mouse.down()
+      await page.getByText(/Нет доступа к микрофону/).waitFor()
+      await page.mouse.up()
+      assert.equal(await page.evaluate(() => window.requests.length), 1)
+      await page.evaluate(() => (window.mode = 'release'))
+      await page.mouse.down()
+      await page.mouse.up()
+      await page.evaluate(() => window.finishRequest())
+      await page.locator('.voiceStatus').waitFor({ state: 'hidden' })
+      assert.equal(await page.evaluate(() => window.requests.length), 2)
+      await page.evaluate(() => (window.mode = 'busy'))
+      await page.mouse.down()
+      await page.locator('.voiceStatus').waitFor({ state: 'hidden' })
+      await page.mouse.up()
+      assert.equal(await page.evaluate(() => window.requests.length), 4)
+      assert.match(await page.locator('.toast').innerText(), /микрофон.*друг/i)
+      assert.equal(count, 0)
+      await page.evaluate(() => (window.mode = 'retry'))
+    }
     const press = Date.now()
     await page.mouse.down()
     await page.getByText('Слушаю', { exact: true }).waitFor()
     const listening = Date.now() - press
+    if (apk) assert.deepEqual(await page.evaluate(() => window.requests.slice(5)), [{ audio: true }])
     if (apk) await page.locator('.voicePreview').filter({ hasText: 'Начало' }).waitFor()
     await page.waitForTimeout(online ? 8170 : 980)
     assert.equal(await page.getByLabel('Сообщение').inputValue(), '')

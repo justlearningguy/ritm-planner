@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
     private static final int MICROPHONE = 2;
     private static volatile WeakReference<MainActivity> current = new WeakReference<>(null);
     private final AtomicReference<String> opened = new AtomicReference<>("");
+    private final Updates updates = new Updates();
     private WebView web;
     private PermissionRequest microphone;
     private Documents documents;
@@ -73,11 +74,13 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         web.onResume();
+        updates.resume(this);
         AlarmReceiver.schedule(this, null);
         signal("ritm-permission");
     }
 
     @Override protected void onPause() {
+        updates.pause();
         web.onPause();
         super.onPause();
     }

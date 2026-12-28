@@ -72,11 +72,13 @@ function Photo({ id }) {
 }
 function errors(e) {
   if (e.name === 'TimeoutError') return 'Gemini не ответил вовремя. Повторите запрос.'
-  return e.name === 'NotAllowedError'
-    ? 'Нет доступа к микрофону. Разрешите его в настройках сайта или введите текст.'
-    : e.name === 'TypeError'
-      ? 'Проверьте сеть и доступность сервера.'
-      : e.message
+  return e.name === 'TypeError' ? 'Проверьте сеть и доступность сервера.' : e.message
+}
+function microphoneError(e) {
+  if (e.name === 'NotAllowedError' || e.name === 'SecurityError')
+    return 'Нет доступа к микрофону. Разрешите его в настройках приложения или сайта.'
+  if (e.name === 'NotFoundError') return 'Микрофон не найден. Проверьте подключение устройства.'
+  return 'Не удалось включить микрофон. Закройте другие приложения, которые могут его использовать, и попробуйте снова.'
 }
 function MessageTime({ at }) {
   if (!Number.isFinite(at)) return null
@@ -460,18 +462,18 @@ export function Composer({ state, go, blocked, settings, modal, close }) {
   }
   async function record(pointer) {
     if (session.current || status || review || blocked()) return
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
+      return toast('Микрофон недоступен. Используйте HTTPS или загрузите аудио в архиве аудио.')
     const a = (session.current = { pointer })
     setPreview('')
     setStatus('Микрофон…')
     try {
-      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
-        throw Error('Микрофон недоступен. Используйте HTTPS или загрузите аудио в архиве аудио.')
-      const stream = openMic()
+      const stream = openMic(() => !a.end && !document.hidden)
       const live = get().voiceLive && get().cloudReady && navigator.onLine
       if (live) a.audio = prepareLive()
       a.stream = stream instanceof MediaStream ? stream : await stream
       if (a.end || document.hidden) {
-        parkMic(a.stream)
+        a.stream.getTracks().forEach((track) => track.stop())
         a.audio?.ctx.close().catch(() => {})
         session.current = null
         setStatus('')
@@ -533,7 +535,7 @@ export function Composer({ state, go, blocked, settings, modal, close }) {
       a.audio?.ctx.close().catch(() => {})
       session.current = null
       setStatus('')
-      toast(errors(e))
+      toast(microphoneError(e))
     }
   }
   useEffect(() => {
