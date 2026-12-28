@@ -302,7 +302,7 @@ export function Settings({ state, close, setModal }) {
             }}
           >
             <option value="file">После отпускания</option>
-            {!standalone && <option value="live">В реальном времени</option>}
+            {(!standalone || android) && <option value="live">В реальном времени</option>}
           </Select>
         </label>
         <label>

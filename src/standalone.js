@@ -1,10 +1,11 @@
+import { endpoint } from './live-protocol.js'
 // Each document owns its own key, even when several tabs share one IndexedDB database.
-export function standaloneSession(fetcher = fetch) {
+export function standaloneSession(fetcher = fetch, android = false) {
   let key = ''
 
   function apply(state) {
     state.cloudReady = !!key
-    state.voiceLive = false
+    if (!android) state.voiceLive = false
     state.syncAvailable = false
     state.settings.sync = false
     state.settings.push = false
@@ -39,5 +40,12 @@ export function standaloneSession(fetcher = fetch) {
     }
     throw Error('Для этой функции нужен сервер Ритма.')
   }
-  return { apply, api }
+  function openLive() {
+    if (!android) throw Error('Потоковая диктовка недоступна.')
+    if (!key) throw Error('Подключите Gemini в настройках «Голос и ИИ».')
+    const socket = new WebSocket(endpoint + '?key=' + encodeURIComponent(key))
+    socket.binaryType = 'arraybuffer'
+    return socket
+  }
+  return { apply, api, openLive }
 }

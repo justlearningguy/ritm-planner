@@ -2,7 +2,8 @@ import { openDB } from 'idb'
 import { check, uid, useZone } from './core.js'
 import { standaloneSession } from './standalone.js'
 export const standalone = !!window.RitmAndroid || location.hostname.endsWith('.github.io')
-const session = standalone ? standaloneSession() : null
+const session = standalone ? standaloneSession(fetch, !!window.RitmAndroid) : null
+export const openAndroidLive = window.RitmAndroid ? session.openLive : null
 const db = openDB('ritm', 2, {
   upgrade(db, old) {
     if (!old) db.createObjectStore('state')
@@ -67,7 +68,7 @@ export async function mutate(fn) {
   fn(st)
   if (session) {
     delete st.cloudReady
-    delete st.voiceLive
+    if (!window.RitmAndroid) delete st.voiceLive
   }
   await tx.store.put(st, 1)
   await tx.done

@@ -8,7 +8,9 @@ const baseURL = online ? 'http://127.0.0.1:4173' : await testHost()
 const speech = online ? readFileSync(process.argv[3]).toString('base64') : ''
 const b = await chromium.launch()
 try {
-  for (const live of [false, true]) {
+  for (const mode of online ? ['file', 'live'] : ['file', 'live', 'apk']) {
+    const apk = mode === 'apk'
+    const live = mode !== 'file'
     const page = await b.newPage({ viewport: { width: 390, height: 844 } })
     page.setDefaultTimeout(6000)
     page.on('pageerror', (e) => console.log('page error', e.message))
@@ -34,7 +36,64 @@ try {
       if (online) await r.continue()
       else await r.fulfill({ json: { text: 'Тест записи' } })
     })
-    if (!online)
+    if (apk) {
+      // The APK loads bundled assets without the relay server's same-origin CSP header.
+      await page.route(baseURL + '/', (r) => r.fulfill({ path: 'dist/index.html' }))
+      await page.addInitScript(() => {
+        window.RitmAndroid = {
+          permission: () => 'granted',
+          pending: () => '[]',
+          opened: () => '',
+          schedule: () => true,
+        }
+      })
+      await page.route('https://generativelanguage.googleapis.com/**', (r) => {
+        if (new URL(r.request().url()).pathname !== '/v1beta/models') return r.abort()
+        assert.equal(r.request().headers()['x-goog-api-key'], 'synthetic-apk-key')
+        const models = ['3.1-flash-lite', '3.5-flash-lite', 'transcribe-1', 'transcribe-live-1']
+        return r.fulfill({ json: { models: models.map((id) => ({ name: 'models/gemini-' + id })) } })
+      })
+      await page.routeWebSocket('**/*', (s) => {
+        const url = new URL(s.url())
+        assert.equal(url.origin, 'wss://generativelanguage.googleapis.com')
+        assert.equal(
+          url.pathname,
+          '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent',
+        )
+        assert.equal(url.searchParams.get('key'), 'synthetic-apk-key')
+        const interrupted = ++count === 2
+        let started = false
+        const reply = (serverContent) => s.send(Buffer.from(JSON.stringify({ serverContent })))
+        s.onMessage((data) => {
+          const { setup, realtimeInput } = JSON.parse(data)
+          if (setup) {
+            assert.equal(setup.model, 'models/gemini-transcribe-live-1')
+            assert.deepEqual(setup.generationConfig.responseModalities, ['TEXT'])
+            assert.deepEqual(setup.inputAudioTranscription, {
+              languageCodes: ['ru-RU'],
+              customVocabulary: ['линейная алгебра'],
+            })
+            assert.equal(setup.realtimeInputConfig.automaticActivityDetection.disabled, true)
+            s.send(JSON.stringify({ setupComplete: {} }))
+          } else if (realtimeInput.activityStart) started = true
+          else if (realtimeInput.activityEnd) {
+            reply({ inputTranscription: { text: ' диктовки', finished: true }, turnComplete: true })
+          } else {
+            assert.ok(started)
+            assert.equal(realtimeInput.audio.mimeType, 'audio/pcm;rate=16000')
+            const pcm = Buffer.from(realtimeInput.audio.data, 'base64')
+            assert.ok(pcm.length > 0 && pcm.length <= 3200 && pcm.length % 2 === 0)
+            if (interrupted) {
+              reply({ interimInputTranscription: { text: 'Незавершённая фраза' } })
+              s.close()
+              return
+            }
+            if (++frames === 1) reply({ interimInputTranscription: { text: 'Начало' } })
+            if (frames === 6) reply({ inputTranscription: { text: 'Тест' } })
+          }
+        })
+      })
+    } else if (!online)
       await page.routeWebSocket('**/api/dictate', (s) => {
         count++
         s.onMessage((data) => {
@@ -63,13 +122,16 @@ try {
     await btn('Меню').click()
     await btn('Настройки').click()
     await page.getByText('Голос и ИИ', { exact: true }).click()
-    await page.getByLabel('Gemini API').fill('test-only')
+    await page.getByLabel('Gemini API').fill(apk ? 'synthetic-apk-key' : 'test-only')
     await btn('Подключить').click()
     await page.getByText(/Ключ проверен/).waitFor()
     await page.getByPlaceholder('Имена и термины через запятую').fill('линейная алгебра')
     if (live) {
-      await page.getByLabel('Диктовка', { exact: false }).first().click()
-      await page.locator('[data-value=live]').click()
+      const picker = page.getByLabel('Диктовка', { exact: false }).first()
+      if (apk) assert.equal(await picker.innerText(), 'После отпускания')
+      await picker.click()
+      if (apk) await page.getByText('В реальном времени', { exact: true }).click()
+      else await page.locator('[data-value=live]').click()
     }
     await btn('Закрыть').click()
     if (await page.locator('.scrim').count()) await page.keyboard.press('Escape')
@@ -106,6 +168,7 @@ try {
     await page.mouse.down()
     await page.getByText('Слушаю', { exact: true }).waitFor()
     const listening = Date.now() - press
+    if (apk) await page.locator('.voicePreview').filter({ hasText: 'Начало' }).waitFor()
     await page.waitForTimeout(online ? 8170 : 980)
     assert.equal(await page.getByLabel('Сообщение').inputValue(), '')
     if (!live) assert.equal(count, 0)
@@ -118,6 +181,7 @@ try {
     const first = await page.evaluate(() => window.seen)
     console.log({
       live,
+      ...(apk && { apk }),
       listening,
       preview: first ? first - press : null,
       elapsed,
@@ -136,6 +200,7 @@ try {
         await page.waitForTimeout(380)
         await page.mouse.up()
         await page.getByText(/Поток прерван/).waitFor()
+        assert.equal(await page.locator('.exchange').count(), 0)
         assert.equal(await page.getByLabel('Сообщение').inputValue(), 'Тест диктовки')
         await btn('Меню').click()
         await btn('Настройки').click()

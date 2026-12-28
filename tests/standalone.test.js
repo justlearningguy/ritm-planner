@@ -79,3 +79,18 @@ test('Текст и запись передаются через общий ад
   assert.equal((await tab.api('gemini', { model: 'auto', text: 'Завтра', key: 'ignored' })).text, 'Ответ')
   assert.equal((await tab.api('gemini', { audio: 'fake', words: [' Вуз ', 'Вуз'] })).text, 'Ответ')
 })
+
+test('Для прямой диктовки требуется ключ текущего сеанса, режим сохраняется только на Android', async () => {
+  const apk = standaloneSession(async () => list(), true)
+  const state = { settings: {}, voiceLive: true }
+  apk.apply(state)
+  assert.equal(state.voiceLive, true)
+  assert.throws(() => apk.openLive(), /Подключите/)
+  await apk.api('gemini-key', { key })
+  apk.apply(state)
+  assert.equal(state.cloudReady, true)
+  const pages = standaloneSession(async () => list())
+  pages.apply(state)
+  assert.equal(state.voiceLive, false)
+  assert.throws(() => pages.openLive(), /недоступ/)
+})

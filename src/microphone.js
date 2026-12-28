@@ -1,3 +1,6 @@
+import { input, setup, transcript } from './live-protocol.js'
+import { openAndroidLive } from './store.js'
+
 // A disabled track delivers silence. Only a new press may enable it again.
 let spare, expiry
 export function releaseMic() {
@@ -99,9 +102,12 @@ export function streamVoice(audio, stream, words, onPreview) {
   function deliver() {
     if (!ready || settled) return
     if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > 1048576) return fail()
-    for (const bytes of queue) socket.send(bytes)
+    for (const bytes of queue) {
+      if (socket.bufferedAmount > 1048576) return fail()
+      socket.send(openAndroidLive ? input(btoa(String.fromCharCode(...new Uint8Array(bytes)))) : bytes)
+    }
     queue.length = 0
-    if (flushed) socket.send('end')
+    if (flushed) socket.send(openAndroidLive ? input(false) : 'end')
   }
   function end() {
     if (stopping || settled) return result
@@ -134,15 +140,18 @@ export function streamVoice(audio, stream, words, onPreview) {
     source.connect(node).connect(ctx.destination)
     const url = new URL('/api/dictate', location.href)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    socket = new WebSocket(url)
-    socket.onopen = () => socket.send(JSON.stringify({ words }))
+    const handshake = openAndroidLive ? setup(words) : JSON.stringify({ words })
+    socket = openAndroidLive ? openAndroidLive() : new WebSocket(url)
+    socket.onopen = () => socket.send(handshake)
     socket.onerror = socket.onclose = fail
     socket.onmessage = ({ data }) => {
       if (settled) return
       try {
-        const msg = JSON.parse(data)
+        const raw = JSON.parse(typeof data === 'string' ? data : new TextDecoder().decode(data))
+        const msg = openAndroidLive ? transcript(raw) : raw
         if (msg.error) return settle(msg.error)
         if (msg.ready && !ready) {
+          if (openAndroidLive) socket.send(input(true))
           ready = true
           if (!stopping) clearTimeout(timer)
           deliver()
