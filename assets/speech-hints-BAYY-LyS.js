@@ -1,0 +1,1 @@
+function r(t){const n={languageCodes:["ru-RU"]};if(t!=null){if(!Array.isArray(t)||t.length>1e3||t.some(e=>typeof e!="string"||!e.trim()||e.length>100))throw Error("Проверьте словарь диктовки.");t.length&&(n.customVocabulary=[...new Set(t.map(e=>e.trim()))])}return n}export{r as s};
