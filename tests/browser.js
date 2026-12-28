@@ -47,6 +47,32 @@ try {
     await input.fill(s)
     await input.press('Enter')
   }
+  const checkTabs = async (labels) => {
+    const tabs = page.locator('.tabs button')
+    assert.deepEqual(await tabs.allInnerTexts(), labels)
+    assert.equal(await btn('Меню').count(), 0)
+    assert.equal(await page.locator('aside').isVisible(), false)
+    await page.evaluate(() => document.fonts.ready)
+    assert.ok(
+      await tabs.evaluateAll((buttons) =>
+        buttons.every((button) => {
+          const box = button.getBoundingClientRect()
+          const label = button.querySelector('span').getBoundingClientRect()
+          return (
+            box.left >= 0 &&
+            box.right <= innerWidth &&
+            box.height >= 44 &&
+            label.left >= box.left &&
+            label.right <= box.right
+          )
+        }),
+      ),
+      'Подписи вкладок должны помещаться в кнопки',
+    )
+    await btn('Настройки').click()
+    await page.getByLabel(/Простой режим/).waitFor()
+    await btn('Закрыть').click()
+  }
   await page.getByText(/Ваш пояс/).waitFor()
   assert.equal(await page.locator('main h1').count(), 0)
   await input.click()
@@ -194,7 +220,32 @@ try {
     assert.ok(await page.evaluate(() => document.querySelector('main').scrollWidth <= innerWidth))
   }
   console.log('Мобильная ширина и виды календаря')
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 640 })
+    await checkTabs(['ИИ-чат', 'Сегодня', 'Календарь', 'Задачи', 'Настройки'])
+  }
+  await btn('Задачи').click()
+  await btn('Поиск').click()
+  await page.getByPlaceholder(/Название, тег/).fill('молоко')
+  await page.locator('.task').filter({ hasText: 'Купить молоко' }).waitFor()
+  assert.equal(await page.locator('.task').count(), 1)
+  await btn('Задачи').click()
+  await btn('Добавить проект').click()
+  await page.getByLabel('Название', { exact: true }).fill('Поездка')
+  await click('Сохранить')
+  await btn('Поездка').click()
+  await page.getByRole('heading', { name: 'Поездка' }).waitFor()
+  await btn('Изменить проект').click()
+  await page.getByLabel('Название', { exact: true }).fill('Отпуск')
+  await click('Сохранить')
+  await page.getByRole('heading', { name: 'Отпуск' }).waitFor()
+  await btn('Задачи').click()
+  await btn('Отпуск').waitFor()
+  assert.ok(await page.evaluate(() => document.querySelector('main').scrollWidth <= innerWidth))
   await page.setViewportSize({ width: 1280, height: 810 })
+  await page.locator('aside').getByRole('button', { name: 'Отпуск' }).click()
+  await page.getByRole('heading', { name: 'Отпуск' }).waitFor()
+  console.log('Вкладки 320 и 360, поиск, создание и изменение проекта, переход в боковую панель')
   await btn('Сегодня').click()
   await btn('Добавить событие').click()
   const form = page.locator('dialog')
@@ -269,7 +320,11 @@ try {
   await page.screenshot({ path: '/tmp/ritm-agenda-phone.png' })
   await page.reload()
   await page.locator('.tabs').getByText('Задачи').waitFor()
-  assert.equal(await page.locator('.tabs button').count(), 3)
+  await page.setViewportSize({ width: 320, height: 640 })
+  await checkTabs(['ИИ-чат', 'Календарь', 'Задачи', 'Настройки'])
+  await btn('Задачи').click()
+  assert.equal(await btn('Добавить проект').count(), 0)
+  assert.equal(await btn('Поиск').count(), 0)
   assert.equal(await page.locator('.dock .under,.dock .spark').count(), 0)
   await page.setViewportSize({ width: 1280, height: 810 })
   console.log('Простой режим, карточки событий и задач, сохранение режима')

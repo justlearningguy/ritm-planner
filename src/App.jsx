@@ -25,7 +25,6 @@ import {
   Columns3,
   MessageCircle,
   Repeat2,
-  Menu,
   X,
   ChevronUp,
   SquareCheckBig,
@@ -110,7 +109,6 @@ function App() {
   const [requestedView, setView] = useState(nav[params.get('view')] ? params.get('view') : 'chat'),
     [modal, setModal] = useState(''),
     [short, collapse] = useState(false),
-    [menu, showMenu] = useState(false),
     [now, tick] = useState(D.local()),
     [project, choose] = useState(''),
     [query, search] = useState(''),
@@ -176,7 +174,6 @@ function App() {
   }
   const close = () => setModal('')
   function go(v) {
-    showMenu(false)
     setView(v)
     filter(false)
     kanban(false)
@@ -341,7 +338,6 @@ function App() {
         e.preventDefault()
         undo()
       }
-      if (e.key === 'Escape') showMenu(false)
     }
     window.addEventListener('keydown', fn)
     return () => window.removeEventListener('keydown', fn)
@@ -357,13 +353,13 @@ function App() {
     }, 1000)
     return () => clearInterval(t)
   }, [timer])
-  const navButton = (v) => {
-    const [I, original] = nav[v]
-    const label = s.simple && v === 'all' ? 'Задачи' : original
+  const navButton = (v, current) => {
+    const [I, label] = nav[v]
     return (
       <button
         key={v}
-        className={v === view ? 'selected' : ''}
+        className={v === current ? 'selected' : ''}
+        aria-current={v === current ? 'page' : undefined}
         title={label}
         aria-label={label}
         onClick={() => go(v)}
@@ -620,74 +616,76 @@ function App() {
       )}
     </section>
   )
+  const projectButtons = projects.map((r, i) => (
+    <button
+      key={r.id}
+      className={view === 'project' && r.id === project ? 'selected' : ''}
+      onClick={() => {
+        if (demo) {
+          toast('Пример проекта. Добавьте свой кнопкой «+».')
+          return
+        }
+        choose(r.id)
+        go('project')
+      }}
+      title={r.title}
+    >
+      {r.project && <ChevronRight />}
+      <i style={{ background: colors[i % 5] }} />
+      <span>{r.title}</span>
+    </button>
+  ))
+  const addProject = () => open(blank({ type: 'project' }))
+  const settingsButton = (
+    <button
+      title="Настройки"
+      aria-label="Настройки"
+      aria-haspopup="dialog"
+      onClick={() => setModal('settings')}
+    >
+      <Gear />
+      <span>Настройки</span>
+      {(state.syncError || Object.keys(state.conflicts).length > 0) && <b>!</b>}
+    </button>
+  )
+  const activeTab = ['project', 'search'].includes(view) ? 'all' : view
   return (
-    <div className={'app ' + (short ? 'short ' : '') + (menu ? 'menu' : '')}>
-      {menu && <div className="scrim" onClick={() => showMenu(false)} />}
+    <div className={short ? 'app short' : 'app'}>
       <aside>
         <div className="logo">
           <Icon
             icon={PanelLeft}
-            label="Свернуть меню"
-            onClick={() => {
-              collapse(!short)
-              showMenu(false)
-            }}
+            label={short ? 'Развернуть меню' : 'Свернуть меню'}
+            onClick={() => collapse(!short)}
           />
         </div>
         <nav>
           {s.simple ? (
-            minimalTabs.map(navButton)
+            minimalTabs.map((v) => navButton(v, view))
           ) : (
             <>
-              {navButton('chat')}
+              {navButton('chat', view)}
               <button onClick={() => go('search')} title="Поиск">
                 <Search />
                 <span>Поиск</span>
                 <kbd>⌘ K</kbd>
               </button>
               <hr />
-              {['today', 'calendar', 'all'].map(navButton)}
+              {['today', 'calendar', 'all'].map((v) => navButton(v, view))}
               <hr />
               <div className="projects">
                 <b>Проекты</b>
-                <Icon icon={Plus} label="Добавить проект" onClick={() => open(blank({ type: 'project' }))} />
+                <Icon icon={Plus} label="Добавить проект" onClick={addProject} />
               </div>
-              {projects.map((r, i) => (
-                <button
-                  key={r.id}
-                  className={view === 'project' && r.id === project ? 'selected' : ''}
-                  onClick={() => {
-                    if (demo) {
-                      toast('Пример проекта. Добавьте свой кнопкой «+».')
-                      return
-                    }
-                    choose(r.id)
-                    go('project')
-                  }}
-                  title={r.title}
-                >
-                  {r.project && <ChevronRight />}
-                  <i style={{ background: colors[i % 5] }} />
-                  <span>{r.title}</span>
-                </button>
-              ))}
+              {projectButtons}
             </>
           )}
         </nav>
-        <div className="bottomNav">
-          <button title="Настройки" onClick={() => setModal('settings')}>
-            <Gear />
-            <span>Настройки</span>
-            {(state.syncError || Object.keys(state.conflicts).length > 0) && <b>!</b>}
-          </button>
-        </div>
+        <div className="bottomNav">{settingsButton}</div>
       </aside>
       <div className="body">
-        <div className="mobileTop">
-          <Icon icon={Menu} label="Меню" onClick={() => showMenu(true)} />
-        </div>
         <main className={isChat ? 'chatMain' : ''}>
-          <div className="page">
+          <div className="page" key={view === 'project' ? view + project : view}>
             {isToday ? (
               <div className="dayTitle">
                 <div className="heading">
@@ -728,6 +726,20 @@ function App() {
                 Фокус · {Math.max(0, Math.ceil((timer - Date.now()) / 1000))} с · Стоп
               </button>
             )}
+            {!s.simple && view === 'all' && (
+              <div className="taskTools">
+                <div className="row">
+                  <button onClick={() => go('search')}>
+                    <Search />
+                    Поиск
+                  </button>
+                  <Icon icon={Plus} label="Добавить проект" onClick={addProject}>
+                    Проект
+                  </Icon>
+                </div>
+                {!!projects.length && <div className="projectStrip">{projectButtons}</div>}
+              </div>
+            )}
             {isToday ? (
               <div className="today">
                 {list}
@@ -756,8 +768,9 @@ function App() {
           </div>
         </main>
         <Composer {...{ state, go, blocked, modal, close }} settings={() => setModal('settings')} />
-        <div className="tabs">
-          {(s.simple ? minimalTabs : ['chat', 'today', 'calendar', 'all']).map(navButton)}
+        <div className="tabs" role="navigation" aria-label="Разделы">
+          {(s.simple ? minimalTabs : ['chat', 'today', 'calendar', 'all']).map((v) => navButton(v, activeTab))}
+          {settingsButton}
         </div>
       </div>
       {modal === 'zone' && <Zone close={close} />}

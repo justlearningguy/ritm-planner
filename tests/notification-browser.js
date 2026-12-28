@@ -43,6 +43,7 @@ try {
     await input.fill('Напомни сегодня в 16:00 купить хлеб')
     await input.press('Enter')
     await page.locator('.chatEntry').first().waitFor()
+    await page.context().setOffline(true)
     if (android) {
       await page.waitForFunction(() => window.plan?.some((i) => i.id.startsWith('alarm:')))
       const brief = await page.evaluate(() => window.plan.find((i) => i.id === 'routine:brief:2027-02-12'))

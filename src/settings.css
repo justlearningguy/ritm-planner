@@ -1,0 +1,127 @@
+.settingsPanel {
+  display: grid;
+  gap: 10px;
+}
+.settingsPanel .preferences,
+.settingsPanel details {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--side);
+  padding: 0 14px;
+  min-width: 0;
+  margin: 0;
+}
+.settingsPanel :is(summary, .preferences > *) {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  margin: 0;
+  padding: 12px 0;
+  text-align: left;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 580;
+  cursor: pointer;
+}
+.settingsPanel .preferences > * + * {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.settingsPanel :is(summary, .preferences > *) > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.settingsPanel :is(summary, .preferences) small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 440;
+}
+.settingsPanel summary::-webkit-details-marker {
+  display: none;
+}
+.settingsPanel summary svg:first-child {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--active);
+  color: var(--accent);
+}
+.settingsPanel summary svg.lucide-bell {
+  color: light-dark(#6545b1, #c6b2fc);
+  background: light-dark(#ebe5fe, #403657);
+}
+.settingsPanel summary svg.lucide-database {
+  color: light-dark(#247263, #8ed8c9);
+  background: light-dark(#d9f2eb, #203f3d);
+}
+.settingsPanel :is(summary, .preferences) svg:last-child {
+  width: 17px;
+  height: 17px;
+  color: var(--muted);
+}
+.settingsPanel .preferences button svg:last-child {
+  rotate: -90deg;
+}
+.settingsPanel details[open] summary {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.settingsPanel details[open] {
+  padding-bottom: 14px;
+}
+.settingsPanel details[open] summary svg:last-child {
+  rotate: 180deg;
+}
+.themeSample {
+  border: 1px solid var(--line);
+  width: 27px;
+  height: 20px;
+  border-radius: 10px;
+  background: linear-gradient(115deg, #fff 49%, #2c2c36 51%);
+}
+.settingsPanel .preferences input {
+  appearance: none;
+  width: 40px;
+  height: 24px;
+  border-radius: 15px;
+  border: none;
+  background: var(--muted);
+  padding: 3px;
+  margin: 0;
+  cursor: pointer;
+}
+.settingsPanel .preferences input::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+}
+.settingsPanel .preferences input:checked {
+  background: var(--btn);
+}
+.settingsPanel .preferences input:checked::before {
+  translate: 16px 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .settingsPanel summary svg:last-child,
+  .settingsPanel .preferences input::before {
+    transition:
+      rotate 180ms,
+      translate 180ms;
+  }
+  .settingsPanel details[open] > :not(summary) {
+    animation: rise 170ms ease-out;
+  }
+}
+
+.settingsPanel :is(summary, .preferences button):hover {
+  background: transparent;
+  color: var(--accent);
+}

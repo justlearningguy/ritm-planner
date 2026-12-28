@@ -30,11 +30,21 @@ try {
     .filter({ hasText: /Купить ручку.*Вуз/ })
     .waitFor()
   await send('Добавь ивент линейная алгебра завтра в 09:40 на 90 минут в проект Вуз')
+  let confirmations = 0
+  page.on('dialog', (d) => {
+    assert.match(d.message(), /Линейная алгебра[\s\S]*Зелёный/)
+    confirmations++
+    return confirmations === 1 ? d.dismiss() : d.accept()
+  })
+  await send('изменить цвет линейной алгебры на зелёный')
+  await answer.getByText(/оставил всё как было/).waitFor()
+  assert.equal(await answer.getByText('Повторить').count(), 0)
   await send('изменить цвет линейной алгебры на зелёный')
   await answer
     .locator('.chatEntry.tint2')
     .filter({ hasText: /Линейная алгебра.*09:40.*11:10.*Вуз/ })
     .waitFor()
+  assert.equal(confirmations, 2)
   await page.reload()
   await answer.locator('.chatEntry.tint2').waitFor()
   await page.locator('.tabs').getByText('Календарь').click()

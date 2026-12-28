@@ -4,6 +4,7 @@ import { DateTime as D } from 'luxon'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { day, fmt, add, zone, blank, key, describe, moment, expand } from './core'
 import { Icon, toast } from './ui'
+import './motion.css'
 const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0') + ':00')
 const sequence = (date, n) => Array.from({ length: n }, (_, i) => add(date, i))
 export function tint(r) {
@@ -57,7 +58,7 @@ export function Grid({ days, items, open, change, compact = false, now }) {
   const all = items.filter((x) => !x.localTime && days.includes(x.localDate))
   return (
     <div className={'gridWrap ' + (week ? 'week ' : '') + (compact ? 'compact' : '')}>
-      <div className="gridContent">
+      <div className="gridContent" key={days[0] + days.length}>
         {week && (
           <div className="gridHead">
             <small />
@@ -77,13 +78,6 @@ export function Grid({ days, items, open, change, compact = false, now }) {
             <small>Весь день</small>
             {days.map((d) => (
               <div key={d}>
-                <button
-                  className="allday"
-                  onClick={() => open(blank({ type: 'event', date: d }))}
-                  aria-label={'Весь день ' + d}
-                >
-                  ＋
-                </button>
                 {all
                   .filter((x) => x.localDate === d)
                   .map((x) => (
@@ -202,7 +196,7 @@ export function Calendar({ rows, open, change, now }) {
       {mode <= 1 ? (
         <Grid {...{ days, items, open, change, now }} />
       ) : mode === 2 ? (
-        <div className="month">
+        <div className="month" key={date}>
           {days.slice(0, 7).map((k) => (
             <b key={k}>{fmt(k, 'ccc')}</b>
           ))}
@@ -223,7 +217,7 @@ export function Calendar({ rows, open, change, now }) {
           ))}
         </div>
       ) : (
-        <div>
+        <div className="calendarList" key={date}>
           {!items.length && <p>На ближайшие 30 дней записей нет.</p>}
           {items.map((x) => (
             <button className={'result ' + tint(x)} key={key(x)} onClick={() => open(x)}>

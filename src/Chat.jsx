@@ -1,10 +1,12 @@
+import { calendarAnswer } from './timetable'
 import { Fact, Proposal, ReviewCapture } from './MemoryCards'
 import { externalRequest, memoryPlan, fingerprint } from './memory'
 import { correspondence, entries } from './capture'
 import { routineRequest } from './routines'
 import { dayDelete } from './day-delete'
-import { commandsPlan, direct } from './actions'
-import { cloudContext, prepare, quickAnswer } from './smart'
+import { conversationPlan, continueReminder, changes } from './dialogue'
+import { direct } from './actions'
+import { cloudContext, quickAnswer } from './smart'
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import {
   Pencil,
@@ -22,8 +24,8 @@ import {
 } from 'lucide-react'
 import { openMic, parkMic, releaseMic, recorder, prepareLive, streamVoice } from './microphone'
 import { base64, transcribe, keepClip, saveText, voiceWords } from './audio'
-import { context, local, execute, dayRequest, memoryRequest } from './commands'
-import { key, describe, uid, fmt } from './core'
+import { local, dayRequest, memoryRequest } from './commands'
+import { key, uid, fmt } from './core'
 import { api, get, mutate, write, undo, media } from './store'
 import { Cards } from './Cards'
 import { DateTime } from 'luxon'
@@ -149,7 +151,11 @@ export function Chat({ state, open, change }) {
                     (m.reply?.replace(
                       /^Сохранено(?: · [0-9]+)?\n?|^Ответ Gemini · без изменений\n?|^Ваши планы$/g,
                       '',
-                    ) ?? 'Обрабатываю…')
+                    ) ?? (
+                      <span className="thinking" role="status">
+                        Обрабатываю…
+                      </span>
+                    ))
                   )}
                   {[...(m.facts || []), ...(m.projects || [])].map((id) => {
                     const fact = state.rows[id]
@@ -275,6 +281,7 @@ export function Composer({ state, go, blocked, settings, modal, close }) {
       const agenda = !photo && dayRequest(text)
       const memory = !external && !removal && !photo && memoryRequest(text, start.rows)
       const quick =
+        (!photo && (continueReminder(text, start) || calendarAnswer(text))) ||
         removal ||
         external ||
         (!photo &&
@@ -315,48 +322,20 @@ export function Composer({ state, go, blocked, settings, modal, close }) {
             data.text && !list
               ? { reply: data.text, refs: data.cards }
               : { cards: data.cards, reply: data.text || '' }
-        } else if (data.operations.length) {
-          if (
-            !photo &&
-            /^(на сколько|на какое время|во сколько|что|когда|где|покажи|какие|найди|сколько|почему|какой)\s/i.test(
-              text,
-            )
-          )
-            throw Error('Вопрос не изменил расписание. Уточните запрос.')
-          plan = commandsPlan(data.operations, start, ctx, text, photo)
-          plan.reply = [plan.reply, data.question].filter(Boolean).join(' ')
-        } else {
-          const claim =
-            /изменено|запланировал|перенесено|сделано|добавлено|поставил|сохранил|создано|создал|добавил|перен[её]с|изменил|запомнил|выполнено|напомню|сохранено|установил/i.test(
-              data.text,
-            )
-          plan = {
-            reply: claim
-              ? 'Gemini не передал действие. Уточните просьбу. Изменений нет.'
-              : data.text || data.question || 'Уточните запрос.',
-          }
-        }
+        } else plan = conversationPlan(data, start, ctx, text, photo)
       } else plan = local(text, start.rows, start.pending)
       if (plan.review) {
         const agreed = await new Promise((resolve) => setReview({ ...plan.review, resolve }))
         if (!agreed) plan = { reply: 'Отменено. Все мероприятия на месте.' }
       }
-      const rows = plan.rows || []
-      if (plan.confirmSettings && !confirm(plan.reply + '\nПрименить?')) throw Error('Отменено.')
-
+      const summary = changes(plan, start.rows)
       if (
-        (plan.confirm || ((photo || !quick) && (rows.length > 1 || plan.results?.length > 1))) &&
-        rows.some((r) => start.rows[r.id]) &&
-        !confirm(
-          'Применить изменения?\n' +
-            plan.results
-              .map(
-                (x) => (x.deleted ? 'Удалить · ' : '') + (x.repeat !== 'none' ? 'Серия · ' : '') + describe(x),
-              )
-              .join('\n'),
-        )
-      )
-        throw Error('Пакет изменений отменён')
+        (plan.confirmSettings && !confirm(plan.reply + '\nПрименить?')) ||
+        (summary && !confirm('Применить изменения?\n\n' + summary))
+      ) {
+        plan = { reply: 'Хорошо, оставил всё как было.' }
+      }
+      const rows = plan.rows || []
       await mutate((st) => {
         const msg = st.chat.find((m) => m.id === id)
         if (!msg) throw Error('Чат изменился')

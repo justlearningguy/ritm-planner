@@ -119,7 +119,6 @@ try {
     await page.getByText('Да, верно').click()
     await page.waitForFunction(() => !document.querySelector('.zonePrompt'))
     const btn = (name) => page.getByRole('button', { name, exact: true })
-    await btn('Меню').click()
     await btn('Настройки').click()
     await page.getByText('Голос и ИИ', { exact: true }).click()
     await page.getByLabel('Gemini API').fill(apk ? 'synthetic-apk-key' : 'test-only')
@@ -134,7 +133,6 @@ try {
       else await page.locator('[data-value=live]').click()
     }
     await btn('Закрыть').click()
-    if (await page.locator('.scrim').count()) await page.keyboard.press('Escape')
     await page.evaluate(async (speech) => {
       const ac = new AudioContext()
       const dest = ac.createMediaStreamDestination()
@@ -248,7 +246,6 @@ try {
         await page.getByText(/Поток прерван/).waitFor()
         assert.equal(await page.locator('.exchange').count(), 0)
         assert.equal(await page.getByLabel('Сообщение').inputValue(), 'Тест диктовки')
-        await btn('Меню').click()
         await btn('Настройки').click()
         await page.getByText('Голос и ИИ', { exact: true }).click()
         await page.getByText('Архив аудио', { exact: true }).click()

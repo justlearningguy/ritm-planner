@@ -1,3 +1,5 @@
+import { calendarFacts } from './timetable.js'
+import { continuing } from './reminder.js'
 import { mentions, personOf, factText } from './memory.js'
 import { correspondence, captureContext } from './capture.js'
 import { DateTime as D } from 'luxon'
@@ -15,9 +17,11 @@ export function cloudContext(state, text, photo) {
       if (group.length > 1 && group.every((r) => r?.type === 'event' && r.time && r.date === group[0].date))
         group.sort((a, b) => a.time.localeCompare(b.time)).forEach((r, i) => known.set(r.id, i + 1))
     }
+  const follow = !photo && continuing(state, text)
   const turns = state.chat
     .filter(
       (m) =>
+        (!follow || (!m.auto && !m.alarm)) &&
         !m.undone &&
         !m.failed &&
         !m.private &&
@@ -25,10 +29,10 @@ export function cloudContext(state, text, photo) {
         !m.facts?.length &&
         !/забудь|запомни|помнишь|пароль|ключ api/i.test(m.text || ''),
     )
-    .slice(-5)
+    .slice(follow ? -1 : -5)
   const history = turns.map((m) => ({
-    user: m.text?.slice(0, 260),
-    assistant: m.alarm ? 'Напоминание' : m.reply?.slice(0, 200),
+    user: m.text?.slice(0, 1200),
+    assistant: m.alarm ? 'Напоминание' : m.reply?.slice(0, 900),
     keys: (
       m.refs ||
       m.keys ||
@@ -39,8 +43,14 @@ export function cloudContext(state, text, photo) {
         : [])
     ).slice(0, 16),
   }))
-  const recent = history.findLast((m) => m.keys.length)?.keys || []
+  const recent = follow ? [] : history.at(-1)?.keys || []
   const ctx = context(rows, text, !!photo, recent)
+  ctx.calendar = calendarFacts()
+  if (follow) {
+    ctx.items = []
+    ctx.projects = []
+    ctx.pendingReminder = true
+  }
   if (!photo) {
     const relevant = rows.filter(
       (r) =>

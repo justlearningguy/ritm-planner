@@ -1,3 +1,5 @@
+import { Bell, Cloud, Database, Globe2, Moon, Sun, AudioLines, ChevronDown, LayoutGrid } from 'lucide-react'
+import './settings.css'
 import { android } from './android'
 import { notificationFor } from './notifications'
 import { routines } from './routines'
@@ -230,271 +232,304 @@ export function Settings({ state, close, setModal }) {
   }
   return (
     <Modal title="Настройки" close={close}>
-      <div className="row wrap">
-        <button className="sub" onClick={() => setModal('zone')}>
-          {zone()} · Изменить пояс
-        </button>
-        <button onClick={() => prefs({ dark: !s.dark })}>{s.dark ? 'Светлая' : 'Тёмная'} тема</button>
-      </div>
-      <label className="inline simpleMode">
-        <input type="checkbox" checked={!!s.simple} onChange={(e) => prefs({ simple: e.target.checked })} />
-        <span>
-          <b>Простой режим</b>
-          <small>Только ИИ-чат, календарь и задачи</small>
-        </span>
-      </label>
-      <details>
-        <summary>Голос и ИИ</summary>
-        {standalone && (
-          <small>
-            Ключ действует до перезагрузки. Запросы идут напрямую в Google. Локальные команды, бриф и
-            напоминания работают без ключа.
-          </small>
-        )}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            connect()
-          }}
-        >
+      <div className="settingsPanel">
+        <div className="preferences">
+          <button onClick={() => setModal('zone')}>
+            <Globe2 />
+            <span>
+              Часовой пояс<small>{zone()}</small>
+            </span>
+            <ChevronDown />
+          </button>
+          <button onClick={() => prefs({ dark: !s.dark })}>
+            {s.dark ? <Sun /> : <Moon />}
+            <span>{s.dark ? 'Светлая' : 'Тёмная'} тема</span>
+            <span className="themeSample" aria-hidden="true" />
+          </button>
           <label>
-            Gemini API
-            <input
-              autoComplete="off"
-              type="password"
-              value={secret}
-              onChange={(e) => setSecret(e.target.value)}
-              placeholder={
-                state.cloudReady
-                  ? standalone
-                    ? 'Подключён на время сеанса'
-                    : 'Сохранён на сервере'
-                  : 'Ключ из Google AI Studio'
-              }
-            />
+            <LayoutGrid />
+            <span>
+              Простой режим<small>Чат, календарь и задачи</small>
+            </span>
+            <input type="checkbox" checked={!!s.simple} onChange={(e) => prefs({ simple: e.target.checked })} />
           </label>
-          <div className="row wrap">
-            <button type="submit" disabled={connecting} className="primary">
-              {connecting ? 'Проверка…' : state.cloudReady ? 'Проверить подключение' : 'Подключить'}
-            </button>
-            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
-              Получить ключ
-            </a>
-          </div>
-        </form>
-
-        <label>
-          Диктовка
-          <Select
-            value={state.voiceLive ? 'live' : 'file'}
-            onChange={(e) => {
-              const live = e.target.value === 'live'
-              if (
-                live &&
-                !confirm(
-                  'Включить Gemini Transcribe Live 1? Звук и слова из словаря будут передаваться Google во время удержания. Возможна отдельная плата. На бесплатном тарифе Google может использовать данные для улучшения продуктов. Итог останется в черновике.',
-                )
-              )
-                return
-              mutate((st) => {
-                st.voiceLive = live
-              })
+        </div>
+        <details>
+          <summary>
+            <AudioLines />
+            <span>
+              <span>Голос и ИИ</span>
+              <small>{state.cloudReady ? 'Gemini подключён' : 'Gemini и диктовка'}</small>
+            </span>
+            <ChevronDown />
+          </summary>
+          {standalone && (
+            <small>
+              Ключ действует до перезагрузки. Запросы идут напрямую в Google. Локальные команды, бриф и
+              напоминания работают без ключа.
+            </small>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              connect()
             }}
           >
-            <option value="file">После отпускания</option>
-            {(!standalone || android) && <option value="live">В реальном времени</option>}
-          </Select>
-        </label>
-        <label>
-          Словарь диктовки
-          <input
-            defaultValue={state.voiceWords || ''}
-            maxLength={1800}
-            placeholder="Имена и термины через запятую"
-            onChange={(e) => {
-              const v = e.target.value
-              mutate((st) => {
-                st.voiceWords = v
-              })
-            }}
-          />
-          <small>Указанные слова передаются Google вместе со звуком.</small>
-        </label>
-        <button className="sub" onClick={() => setModal('archive')}>
-          Архив аудио
-        </button>
-        {state.cloudReady && <button onClick={() => setModal('preview')}>Данные для ИИ</button>}
-        <label>
-          Модель чата и фото
-          <Select value={s.model} onChange={(e) => prefs({ model: e.target.value })}>
-            <option value="auto">Авто</option>
-            <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite</option>
-            <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
-          </Select>
-        </label>
-      </details>
-      {(state.syncAvailable || Object.keys(state.conflicts).length > 0) && (
-        <details open={!!state.syncError || !!Object.keys(state.conflicts).length}>
-          <summary>Синхронизация</summary>
-          {state.syncAvailable && (
-            <label className="inline">
+            <label>
+              Gemini API
               <input
-                type="checkbox"
-                checked={!!s.sync}
-                onChange={(e) => {
-                  const value = e.target.checked
-                  run(async () => {
-                    if (!value && s.push) await pushSetup(false, true)
-                    await prefs({ sync: value })
-                    await sync()
-                  })
-                }}
+                autoComplete="off"
+                type="password"
+                value={secret}
+                onChange={(e) => setSecret(e.target.value)}
+                placeholder={
+                  state.cloudReady
+                    ? standalone
+                      ? 'Подключён на время сеанса'
+                      : 'Сохранён на сервере'
+                    : 'Ключ из Google AI Studio'
+                }
               />
-              Синхронизировать задачи, события, проекты и сигналы
             </label>
-          )}
-          {(s.sync || state.syncError) && (
-            <p>
-              {state.syncError ||
-                (state.lastSync
-                  ? 'Последний обмен ' + new Date(state.lastSync).toLocaleString('ru')
-                  : 'Нет обмена')}{' '}
-              · В очереди {Object.keys(state.dirty).filter((id) => state.rows[id]?.type !== 'fact').length}
-            </p>
-          )}
-          {Object.entries(state.conflicts).map(([id, c]) => (
-            <section key={id}>
-              <b>Конфликт • {c.row.title}</b>
-              <pre>{JSON.stringify({ устройство: state.rows[id], сервер: c.row }, null, 2)}</pre>
-              <button onClick={() => resolve(id, true)}>Оставить мою</button>
-              <button onClick={() => resolve(id, false)}>Взять серверную</button>
-            </section>
-          ))}
+            <div className="row wrap">
+              <button type="submit" disabled={connecting} className="primary">
+                {connecting ? 'Проверка…' : state.cloudReady ? 'Проверить подключение' : 'Подключить'}
+              </button>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
+                Получить ключ
+              </a>
+            </div>
+          </form>
+
+          <label>
+            Диктовка
+            <Select
+              value={state.voiceLive ? 'live' : 'file'}
+              onChange={(e) => {
+                const live = e.target.value === 'live'
+                if (
+                  live &&
+                  !confirm(
+                    'Включить Gemini Transcribe Live 1? Звук и слова из словаря будут передаваться Google во время удержания. Возможна отдельная плата. На бесплатном тарифе Google может использовать данные для улучшения продуктов. Итог останется в черновике.',
+                  )
+                )
+                  return
+                mutate((st) => {
+                  st.voiceLive = live
+                })
+              }}
+            >
+              <option value="file">После отпускания</option>
+              {(!standalone || android) && <option value="live">В реальном времени</option>}
+            </Select>
+          </label>
+          <label>
+            Словарь диктовки
+            <input
+              defaultValue={state.voiceWords || ''}
+              maxLength={1800}
+              placeholder="Имена и термины через запятую"
+              onChange={(e) => {
+                const v = e.target.value
+                mutate((st) => {
+                  st.voiceWords = v
+                })
+              }}
+            />
+            <small>Указанные слова передаются Google вместе со звуком.</small>
+          </label>
+          <button className="sub" onClick={() => setModal('archive')}>
+            Архив аудио
+          </button>
+          {state.cloudReady && <button onClick={() => setModal('preview')}>Данные для ИИ</button>}
+          <label>
+            Модель чата и фото
+            <Select value={s.model} onChange={(e) => prefs({ model: e.target.value })}>
+              <option value="auto">Авто</option>
+              <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite</option>
+              <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
+            </Select>
+          </label>
         </details>
-      )}
-      <details>
-        <summary>Уведомления · {p}</summary>
-        <label>
-          Утренний брифинг
-          <Select value={s.briefing || '08:00'} onChange={(e) => prefs({ briefing: e.target.value })}>
-            <option value="off">Выключен</option>
-            {['07:00', '08:00', '09:00', '10:00', '11:00'].map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
+        {(state.syncAvailable || Object.keys(state.conflicts).length > 0) && (
+          <details open={!!state.syncError || !!Object.keys(state.conflicts).length}>
+            <summary>
+              <Cloud />
+              <span>Синхронизация</span>
+              <ChevronDown />
+            </summary>
+            {state.syncAvailable && (
+              <label className="inline">
+                <input
+                  type="checkbox"
+                  checked={!!s.sync}
+                  onChange={(e) => {
+                    const value = e.target.checked
+                    run(async () => {
+                      if (!value && s.push) await pushSetup(false, true)
+                      await prefs({ sync: value })
+                      await sync()
+                    })
+                  }}
+                />
+                Синхронизировать задачи, события, проекты и сигналы
+              </label>
+            )}
+            {(s.sync || state.syncError) && (
+              <p>
+                {state.syncError ||
+                  (state.lastSync
+                    ? 'Последний обмен ' + new Date(state.lastSync).toLocaleString('ru')
+                    : 'Нет обмена')}{' '}
+                · В очереди {Object.keys(state.dirty).filter((id) => state.rows[id]?.type !== 'fact').length}
+              </p>
+            )}
+            {Object.entries(state.conflicts).map(([id, c]) => (
+              <section key={id}>
+                <b>Конфликт • {c.row.title}</b>
+                <pre>{JSON.stringify({ устройство: state.rows[id], сервер: c.row }, null, 2)}</pre>
+                <button onClick={() => resolve(id, true)}>Оставить мою</button>
+                <button onClick={() => resolve(id, false)}>Взять серверную</button>
+              </section>
             ))}
-          </Select>
-        </label>
-        <label className="inline">
-          <input
-            type="checkbox"
-            checked={s.suggestions !== false}
-            onChange={(e) => prefs({ suggestions: e.target.checked })}
-          />
-          Подсказки в свободное время
-        </label>
-        <small>
-          {android
-            ? 'Бриф и подсказки планируются на 7 дней, повторные сигналы — на 30 дней. Открывайте Ритм раз в неделю для обновления.'
-            : 'Бриф и подсказки появляются при открытом приложении. Чтобы видеть их в уведомлениях, разрешите показ через «Тест на устройстве».'}
-        </small>
-        <p>
-          {android
-            ? 'Чтобы получать сигналы вовремя, разрешите Ритму уведомления и точные будильники в настройках Android.'
-            : !state.syncAvailable
-              ? 'Напоминания работают при открытом приложении.'
-              : s.push
-                ? 'Доставка зависит от сети и настроек устройства.'
-                : 'Для уведомлений при закрытом приложении включите синхронизацию и Push.'}
-        </p>
-        <label className="inline">
-          <input
-            type="checkbox"
-            checked={s.sound}
-            onChange={(e) => {
-              const sound = e.target.checked
-              run(async () => {
-                await prefs({ sound })
-                if (s.push) await pushSetup()
-              })
-            }}
-          />
-          Разрешить системный звук
-        </label>
-        <label>
-          Отложить на
-          <Select
-            value={s.delay}
-            onChange={(e) => {
-              const delay = +e.target.value
-              run(async () => {
-                await prefs({ delay })
-                if (s.push) await pushSetup()
-              })
-            }}
-          >
-            {[...new Set([5, 10, 15, 30, 60, s.delay])]
-              .sort((a, b) => a - b)
-              .map((n) => (
-                <option value={n} key={n}>
-                  {n} мин
+          </details>
+        )}
+        <details>
+          <summary>
+            <Bell />
+            <span>
+              Уведомления<small>{p}</small>
+            </span>
+            <ChevronDown />
+          </summary>
+          <label>
+            Утренний брифинг
+            <Select value={s.briefing || '08:00'} onChange={(e) => prefs({ briefing: e.target.value })}>
+              <option value="off">Выключен</option>
+              {['07:00', '08:00', '09:00', '10:00', '11:00'].map((t) => (
+                <option key={t} value={t}>
+                  {t}
                 </option>
               ))}
-          </Select>
-        </label>
-        <div className="row wrap">
-          <button
-            className="sub"
-            onClick={() =>
-              run(async () => {
-                await request()
-                if (android) {
-                  if (!android.testNotification(!s.sound))
-                    throw Error('Проверьте канал уведомлений в настройках Android.')
-                } else if (permission() === 'Включено')
-                  await (
-                    await navigator.serviceWorker.ready
-                  ).showNotification('Ритм · проверка звука', { silent: !s.sound })
-              })
-            }
-          >
-            Тест на устройстве
-          </button>
-          {state.syncAvailable && (
+            </Select>
+          </label>
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={s.suggestions !== false}
+              onChange={(e) => prefs({ suggestions: e.target.checked })}
+            />
+            Подсказки в свободное время
+          </label>
+          <small>
+            {android
+              ? 'Бриф и подсказки планируются на 7 дней, повторные сигналы — на 30 дней. Открывайте Ритм раз в неделю для обновления.'
+              : 'Бриф и подсказки появляются при открытом приложении. Чтобы видеть их в уведомлениях, разрешите показ через «Тест на устройстве».'}
+          </small>
+          <p>
+            {android
+              ? 'Чтобы получать сигналы вовремя, разрешите Ритму уведомления и точные будильники в настройках Android.'
+              : !state.syncAvailable
+                ? 'Напоминания работают при открытом приложении.'
+                : s.push
+                  ? 'Доставка зависит от сети и настроек устройства.'
+                  : 'Для уведомлений при закрытом приложении включите синхронизацию и Push.'}
+          </p>
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={s.sound}
+              onChange={(e) => {
+                const sound = e.target.checked
+                run(async () => {
+                  await prefs({ sound })
+                  if (s.push) await pushSetup()
+                })
+              }}
+            />
+            Разрешить системный звук
+          </label>
+          <label>
+            Отложить на
+            <Select
+              value={s.delay}
+              onChange={(e) => {
+                const delay = +e.target.value
+                run(async () => {
+                  await prefs({ delay })
+                  if (s.push) await pushSetup()
+                })
+              }}
+            >
+              {[...new Set([5, 10, 15, 30, 60, s.delay])]
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <option value={n} key={n}>
+                    {n} мин
+                  </option>
+                ))}
+            </Select>
+          </label>
+          <div className="row wrap">
             <button
               className="sub"
               onClick={() =>
                 run(async () => {
-                  await pushSetup(true)
-                  perm(permission())
+                  await request()
+                  if (android) {
+                    if (!android.testNotification(!s.sound))
+                      throw Error('Проверьте канал уведомлений в настройках Android.')
+                  } else if (permission() === 'Включено')
+                    await (
+                      await navigator.serviceWorker.ready
+                    ).showNotification('Ритм · проверка звука', { silent: !s.sound })
                 })
               }
             >
-              Подключить и проверить Push
+              Тест на устройстве
             </button>
-          )}
-          {s.push && <button onClick={() => run(() => pushSetup(false, true))}>Отключить Push</button>}
-        </div>
-      </details>
-      <details>
-        <summary>Данные и резервная копия</summary>
-        <button className="sub" onClick={() => saveFile()}>
-          Скачать копию JSON
-        </button>
-        <button className="sub" onClick={() => run(() => saveFile(true))}>
-          Календарь на год · ICS
-        </button>
-        <label>
-          Восстановить JSON
-          <input type="file" accept=".json" onChange={(e) => run(() => restoreFile(e.target.files[0]))} />
-        </label>
-        <button onClick={() => setModal('trash')}>Корзина</button>
-      </details>
-      {msg && (
-        <p role="status" className="feedback">
-          {msg}
-        </p>
-      )}
+            {state.syncAvailable && (
+              <button
+                className="sub"
+                onClick={() =>
+                  run(async () => {
+                    await pushSetup(true)
+                    perm(permission())
+                  })
+                }
+              >
+                Подключить и проверить Push
+              </button>
+            )}
+            {s.push && <button onClick={() => run(() => pushSetup(false, true))}>Отключить Push</button>}
+          </div>
+        </details>
+        <details>
+          <summary>
+            <Database />
+            <span>
+              Данные и резервная копия<small>JSON, календарь и корзина</small>
+            </span>
+            <ChevronDown />
+          </summary>
+          <button className="sub" onClick={() => saveFile()}>
+            Скачать копию JSON
+          </button>
+          <button className="sub" onClick={() => run(() => saveFile(true))}>
+            Календарь на год · ICS
+          </button>
+          <label>
+            Восстановить JSON
+            <input type="file" accept=".json" onChange={(e) => run(() => restoreFile(e.target.files[0]))} />
+          </label>
+          <button onClick={() => setModal('trash')}>Корзина</button>
+        </details>
+        {msg && (
+          <p role="status" className="feedback">
+            {msg}
+          </p>
+        )}
+      </div>
     </Modal>
   )
 }

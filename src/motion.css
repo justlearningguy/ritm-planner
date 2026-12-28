@@ -1,0 +1,115 @@
+.controls > .primary {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+}
+
+.controls > .primary svg.lucide {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2;
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    scale: 0.97;
+    translate: 0 8px;
+  }
+}
+
+@keyframes calendarChange {
+  from {
+    opacity: 0.45;
+    translate: 4px 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --settle: cubic-bezier(0.2, 0.75, 0.3, 1);
+  }
+
+  .page,
+  dialog[open]::backdrop {
+    animation: reveal 160ms ease-out;
+  }
+
+  .gridContent,
+  .month,
+  .calendarList {
+    animation: calendarChange 190ms var(--settle);
+  }
+
+  dialog[open] {
+    animation: unfold 220ms var(--settle);
+  }
+
+  dialog.picker[open],
+  .toast {
+    animation: rise 190ms var(--settle);
+  }
+
+  /* Only the last exchange, before the chat's scroll anchor. */
+  .exchange:nth-last-child(2) .bubble {
+    transform-origin: bottom right;
+    animation: unfold 200ms var(--settle);
+  }
+
+  .exchange:nth-last-child(2) .answer {
+    animation: reveal 190ms ease-out 40ms backwards;
+  }
+
+  .exchange:nth-last-child(2) :is(.chatEntry, .memo, .suggestion),
+  .task:nth-child(-n + 8),
+  .gridHead.all button,
+  .block {
+    animation: rise 200ms var(--settle);
+  }
+
+  :is(.app, dialog) button:not(.slot, .block) {
+    transition:
+      background-color 150ms,
+      color 150ms,
+      scale 150ms var(--settle);
+  }
+
+  :is(.app, dialog) button:not(.slot, .block):enabled:active {
+    scale: 0.97;
+    transition-duration: 70ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.app, dialog) button {
+    transition: none;
+  }
+}
+
+@keyframes thinking {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thinking {
+    animation: thinking 900ms ease-in-out infinite alternate;
+  }
+}
