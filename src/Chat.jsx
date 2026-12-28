@@ -546,10 +546,16 @@ export function Composer({ state, go, blocked, settings, modal, close }) {
     const visibility = () => {
       if (document.hidden) hide()
     }
+    // Cancel WebView's native long-press gesture before it cancels the pointer.
+    const touch = (e) => {
+      if (e.target.closest?.('.composer .mic') && e.cancelable) e.preventDefault()
+    }
+    document.addEventListener('touchstart', touch, { passive: false })
     window.addEventListener('pagehide', hide)
     window.addEventListener('blur', hide)
     document.addEventListener('visibilitychange', visibility)
     return () => {
+      document.removeEventListener('touchstart', touch)
       window.removeEventListener('pagehide', hide)
       window.removeEventListener('blur', hide)
       document.removeEventListener('visibilitychange', visibility)
@@ -579,7 +585,14 @@ export function Composer({ state, go, blocked, settings, modal, close }) {
   }
   const label = 'Микрофон'
   return (
-    <div className="dock">
+    <div
+      className="dock"
+      onContextMenu={(e) => {
+        // WebView can retarget a long press when the status row moves the mic.
+        const hold = session.current
+        if (hold && !hold.end) e.preventDefault()
+      }}
+    >
       {state.photo && (
         <div className="attached">
           <Photo id={state.photo} />

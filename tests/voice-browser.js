@@ -200,6 +200,18 @@ try {
     await page.mouse.down()
     await page.getByText('Слушаю', { exact: true }).waitFor()
     const listening = Date.now() - press
+    // Android may hit the composer instead of the original target after the status row appears.
+    const menuCancelled = () =>
+      page.locator('.composer').evaluate((el) =>
+        !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
+      )
+    assert.equal(await menuCancelled(), true)
+    const cancelledTouch = (selector) =>
+      page.locator(selector).evaluate((el) =>
+        !el.dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true })),
+      )
+    assert.equal(await cancelledTouch('.composer .mic'), true)
+    assert.equal(await cancelledTouch('.composer textarea'), false)
     if (apk) assert.deepEqual(await page.evaluate(() => window.requests.slice(5)), [{ audio: true }])
     if (apk) await page.locator('.voicePreview').filter({ hasText: 'Начало' }).waitFor()
     await page.waitForTimeout(online ? 8170 : 980)
@@ -210,6 +222,7 @@ try {
     await page.mouse.up()
     await page.waitForFunction(() => !document.querySelector('.voiceStatus'), null, { timeout: 93000 })
     const elapsed = Date.now() - release
+    assert.equal(await menuCancelled(), false)
     const text = await page.getByLabel('Сообщение').inputValue()
     const first = await page.evaluate(() => window.seen)
     console.log({
