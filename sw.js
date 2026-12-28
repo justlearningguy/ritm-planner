@@ -1,12 +1,12 @@
 const scope = self.registration.scope
 const root = scope === location.origin + '/'
 const prefix = 'ritm-shell:' + scope + ':'
-const cache = prefix + 'a3a59769-5f22-4129-b522-7d3db4cbaf4a'
+const cache = prefix + '771c1364-ebfb-4bc8-8f53-77287b57f3a4'
 self.addEventListener('install', (e) =>
   e.waitUntil(
     caches
       .open(cache)
-      .then((c) => c.addAll(["./","./192.png","./512.png","./index.html","./manifest.webmanifest","./mic-processor.js","./assets/dates-Bu5Q6wcC.js","./assets/gemini-Db-sUz4z.js","./assets/index-Cs0VtEOb.css","./assets/index-triJV3VW.js","./assets/onest-cyrillic-ext-wght-normal-CkEkC8KF.woff2","./assets/onest-cyrillic-wght-normal-B1unPqxC.woff2","./assets/onest-extra-wght-normal-DgIwDW4N.woff2","./assets/onest-latin-ext-wght-normal-CsKv2t6p.woff2","./assets/onest-latin-wght-normal-NAtTzReS.woff2","./assets/onest-math-wght-normal-DO0yjht7.woff2","./assets/onest-symbols-wght-normal-Da8XXiU7.woff2","./assets/onest-vietnamese-wght-normal-BHgUdNt_.woff2","./assets/speech-hints-BAYY-LyS.js","./assets/validation-CqUsRmpM.js"]))
+      .then((c) => c.addAll(["./","./192.png","./512.png","./index.html","./manifest.webmanifest","./mic-processor.js","./assets/dates-Bu5Q6wcC.js","./assets/gemini-Db-sUz4z.js","./assets/index-DuUkxaVt.css","./assets/index-DyavvmJM.js","./assets/onest-cyrillic-ext-wght-normal-CkEkC8KF.woff2","./assets/onest-cyrillic-wght-normal-B1unPqxC.woff2","./assets/onest-extra-wght-normal-DgIwDW4N.woff2","./assets/onest-latin-ext-wght-normal-CsKv2t6p.woff2","./assets/onest-latin-wght-normal-NAtTzReS.woff2","./assets/onest-math-wght-normal-DO0yjht7.woff2","./assets/onest-symbols-wght-normal-Da8XXiU7.woff2","./assets/onest-vietnamese-wght-normal-BHgUdNt_.woff2","./assets/speech-hints-BAYY-LyS.js","./assets/validation-CqUsRmpM.js"]))
       .then(() => self.skipWaiting()),
   ),
 )
