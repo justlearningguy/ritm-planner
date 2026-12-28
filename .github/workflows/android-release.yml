@@ -2,7 +2,7 @@ name: Publish signed Android APK
 on:
   push:
     branches: [main]
-    paths: [ritm.apk]
+    paths: [ritm.apk, .github/workflows/android-release.yml]
   workflow_dispatch:
 permissions:
   contents: write
@@ -10,7 +10,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Verify signing identity and publish APK
@@ -19,7 +19,9 @@ jobs:
         run: |
           set -euo pipefail
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$tools/apksigner" verify --print-certs ritm.apk | grep -Fx 'Signer #1 certificate SHA-256 digest: 00bce74d3ee260f9a374c0a96c27be3ad0713a023a2073243b13f9b1d931c04d'
+          "$tools/apksigner" verify --print-certs-pem ritm.apk > cert.pem
+          digest=$(openssl x509 -in cert.pem -outform DER | sha256sum | cut -d' ' -f1)
+          test "$digest" = 00bce74d3ee260f9a374c0a96c27be3ad0713a023a2073243b13f9b1d931c04d
           pkg=$("$tools/aapt2" dump badging ritm.apk | sed -n '1p')
           [[ "$pkg" == "package: name='ru.ritm.planner' "* ]]
           version=$(echo "$pkg" | sed -nE "s/.*versionName='([0-9]+[.][0-9]+[.][0-9]+)'.*/\1/p")
