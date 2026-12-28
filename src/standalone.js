@@ -1,7 +1,16 @@
 import { endpoint } from './live-protocol.js'
 // Each document owns its own key, even when several tabs share one IndexedDB database.
-export function standaloneSession(fetcher = fetch, android = false) {
-  let key = ''
+export function standaloneSession(fetcher = fetch, android = false, vault) {
+  let key = '',
+    remembered = false
+  async function restore() {
+    try {
+      key = (await vault?.read()) || ''
+    } catch {
+      key = ''
+    }
+    remembered = !!key
+  }
 
   function apply(state) {
     state.cloudReady = !!key
@@ -13,6 +22,12 @@ export function standaloneSession(fetcher = fetch, android = false) {
   }
 
   async function api(path, body = {}) {
+    if (path === 'forget-key') {
+      await vault.clear()
+      key = ''
+      remembered = false
+      return {}
+    }
     if (path === 'status') return { ai: !!key, syncAvailable: false }
     if (path === 'gemini-key') {
       const value = (typeof body.key === 'string' && body.key.trim()) || key
@@ -30,6 +45,11 @@ export function standaloneSession(fetcher = fetch, android = false) {
         )
       const models = (await response.json()).models?.map((m) => m.name)
       if (!models?.length) throw Error('Google не вернул список доступных моделей.')
+      if (vault) {
+        if (body.remember) await vault.save(value)
+        else if (remembered) await vault.clear()
+        remembered = !!body.remember
+      }
       key = value
       return { models }
     }
@@ -47,5 +67,5 @@ export function standaloneSession(fetcher = fetch, android = false) {
     socket.binaryType = 'arraybuffer'
     return socket
   }
-  return { apply, api, openLive }
+  return { apply, api, openLive, restore, remembered: () => remembered }
 }

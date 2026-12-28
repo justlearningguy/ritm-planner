@@ -170,6 +170,12 @@ public final class MainActivity extends Activity {
     }
 
     public final class Bridge {
+        private final GeminiKey geminiKey = new GeminiKey(MainActivity.this);
+
+        @JavascriptInterface public String readGeminiKey() { return geminiKey.read(); }
+
+        @JavascriptInterface public boolean saveGeminiKey(String value) { return geminiKey.save(value); }
+
         @JavascriptInterface public String permission() {
             if (getSystemService(NotificationManager.class).areNotificationsEnabled()) return "granted";
             return Build.VERSION.SDK_INT >= 33 && !getPreferences(MODE_PRIVATE).getBoolean("asked", false)

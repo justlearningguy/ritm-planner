@@ -10,8 +10,8 @@ import React, { useState } from 'react'
 import { ics } from './ics'
 
 import { backup, restore, zone, uid, expand, day, add, alarms, key, occurrence } from './core'
-import { standalone, get, mutate, api, prefs, resolve, write, sync } from './store'
-import { Modal, toast } from './ui'
+import { rememberedKey, standalone, get, mutate, api, prefs, resolve, write, sync } from './store'
+import { toast } from './ui'
 export const permission = () =>
   !android && !('Notification' in window)
     ? 'Недоступно'
@@ -133,8 +133,9 @@ export async function foreground() {
       }
     }
 }
-export function Settings({ state, close, setModal }) {
+export function Settings({ state, setModal }) {
   const s = state.settings,
+    [remember, setRemember] = useState(() => (state.cloudReady ? !!rememberedKey() : !!android)),
     [secret, setSecret] = useState(''),
     [connecting, setConnecting] = useState(false),
     [msg, say] = useState(''),
@@ -166,7 +167,7 @@ export function Settings({ state, close, setModal }) {
       )
         return
       if (!window.isSecureContext) throw Error('Для подключения Gemini откройте сайт по HTTPS или localhost.')
-      const { models } = await api('gemini-key', { key: secret.trim() })
+      const { models } = await api('gemini-key', { key: secret.trim(), ...(standalone ? { remember } : {}) })
       const missing = [
         ...(s.model === 'auto' ? ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'] : [s.model]),
         'gemini-transcribe-1',
@@ -231,7 +232,8 @@ export function Settings({ state, close, setModal }) {
     say('Импортировано записей — ' + b.rows.length)
   }
   return (
-    <Modal title="Настройки" close={close}>
+    <section className="settingsPage">
+      <h1>Настройки</h1>
       <div className="settingsPanel">
         <div className="preferences">
           <button onClick={() => setModal('zone')}>
@@ -265,8 +267,7 @@ export function Settings({ state, close, setModal }) {
           </summary>
           {standalone && (
             <small>
-              Ключ действует до перезагрузки. Запросы идут напрямую в Google. Локальные команды, бриф и
-              напоминания работают без ключа.
+              Запросы идут напрямую в Google. Локальные команды, бриф и напоминания работают без ключа.
             </small>
           )}
           <form
@@ -285,13 +286,45 @@ export function Settings({ state, close, setModal }) {
                 placeholder={
                   state.cloudReady
                     ? standalone
-                      ? 'Подключён на время сеанса'
+                      ? rememberedKey()
+                        ? 'Сохранён на устройстве'
+                        : 'Подключён на время сеанса'
                       : 'Сохранён на сервере'
                     : 'Ключ из Google AI Studio'
                 }
               />
             </label>
+            {standalone && (
+              <>
+                <label className="inline">
+                  <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                  Запомнить ключ на устройстве
+                </label>
+                <small>
+                  {remember
+                    ? 'После подключения ключ сохранится на этом устройстве. Используйте только на личном устройстве.'
+                    : 'После подключения ключ действует до перезапуска.'}
+                </small>
+              </>
+            )}
             <div className="row wrap">
+              {standalone && state.cloudReady && (
+                <button
+                  type="button"
+                  disabled={connecting}
+                  onClick={() =>
+                    run(async () => {
+                      await api('forget-key')
+                      await mutate(() => {})
+                      setSecret('')
+                      setRemember(!!android)
+                      say('Gemini отключён. Ключ удалён.')
+                    })
+                  }
+                >
+                  Отключить и удалить ключ
+                </button>
+              )}
               <button type="submit" disabled={connecting} className="primary">
                 {connecting ? 'Проверка…' : state.cloudReady ? 'Проверить подключение' : 'Подключить'}
               </button>
@@ -530,6 +563,6 @@ export function Settings({ state, close, setModal }) {
           </p>
         )}
       </div>
-    </Modal>
+    </section>
   )
 }

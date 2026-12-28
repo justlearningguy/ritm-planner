@@ -97,7 +97,7 @@ for (const engine of [webkit, chromium]) {
     await page.getByText('Голос и ИИ').click()
     await button('Подключить').click()
     await button('Проверить подключение').waitFor()
-    await button('Закрыть').click()
+    await button('ИИ-чат').click()
     await page.locator('.composer input[type=file]').setInputFiles('dist/192.png')
     await page.getByText('Разобрать переписку').click()
     await page.waitForFunction(() =>

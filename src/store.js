@@ -1,8 +1,11 @@
+import { keyStore } from './key-store.js'
 import { openDB } from 'idb'
 import { check, uid, useZone } from './core.js'
 import { standaloneSession } from './standalone.js'
 export const standalone = !!window.RitmAndroid || location.hostname.endsWith('.github.io')
-const session = standalone ? standaloneSession(fetch, !!window.RitmAndroid) : null
+const session = standalone ? standaloneSession(fetch, !!window.RitmAndroid, keyStore(window.RitmAndroid)) : null
+export const rememberedKey = () => session?.remembered()
+await session?.restore()
 export const openAndroidLive = window.RitmAndroid ? session.openLive : null
 const db = openDB('ritm', 2, {
   upgrade(db, old) {

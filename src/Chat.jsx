@@ -358,6 +358,14 @@ export function Composer({ state, go, blocked, settings, modal, close }) {
             throw Error('Данные изменились. Проверьте предложения заново.')
         }
         write(st, rows, start.rows, id, plan.preferences, start.settings)
+        for (const previous of st.chat) {
+          if (
+            previous.proposal?.kind === 'move' &&
+            !previous.done &&
+            plan.results?.some((x) => key(x) === previous.proposal.target)
+          )
+            previous.dismissed = true
+        }
         st.pending = plan.pending
         Object.assign(msg, {
           repliedAt: Date.now(),

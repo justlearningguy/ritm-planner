@@ -41,6 +41,8 @@ try {
       await page.route(baseURL + '/', (r) => r.fulfill({ path: 'dist/index.html' }))
       await page.addInitScript(() => {
         window.RitmAndroid = {
+          readGeminiKey: () => '',
+          saveGeminiKey: () => true,
           permission: () => 'granted',
           pending: () => '[]',
           opened: () => '',
@@ -132,7 +134,7 @@ try {
       if (apk) await page.getByText('В реальном времени', { exact: true }).click()
       else await page.locator('[data-value=live]').click()
     }
-    await btn('Закрыть').click()
+    await btn('ИИ-чат').click()
     await page.evaluate(async (speech) => {
       const ac = new AudioContext()
       const dest = ac.createMediaStreamDestination()
@@ -200,14 +202,14 @@ try {
     const listening = Date.now() - press
     // Android may hit the composer instead of the original target after the status row appears.
     const menuCancelled = () =>
-      page.locator('.composer').evaluate((el) =>
-        !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
-      )
+      page
+        .locator('.composer')
+        .evaluate((el) => !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })))
     assert.equal(await menuCancelled(), true)
     const cancelledTouch = (selector) =>
-      page.locator(selector).evaluate((el) =>
-        !el.dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true })),
-      )
+      page
+        .locator(selector)
+        .evaluate((el) => !el.dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true })))
     assert.equal(await cancelledTouch('.composer .mic'), true)
     assert.equal(await cancelledTouch('.composer textarea'), false)
     if (apk) assert.deepEqual(await page.evaluate(() => window.requests.slice(5)), [{ audio: true }])

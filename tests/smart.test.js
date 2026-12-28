@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { blank, day, add, key, alarms, check, expand } from '../src/core.js'
 import { execute } from '../src/commands.js'
 import { cloudContext, quickAnswer, prepare, windowDue, slot } from '../src/smart.js'
+import { planSuggestion } from '../src/routines.js'
+import { changes } from '../src/dialogue.js'
 import { gemini } from '../gemini.js'
 const date = add(day(), 1)
 const task = blank({ title: 'Пойти в магазин', date, time: '16:00', alerts: [120] })
@@ -129,4 +131,58 @@ test('Ответ Gemini с пустой правой границей свобо
   assert.equal(res.rows[0].time, '13:00')
   assert.equal(res.rows[0].id, task.id)
   assert.equal(res.rows[0].duration, 45)
+})
+
+const moveRequest = 'Слушай, можешь перенести эту задачу на завтра утром, например, напоминание на 10:00 утра?'
+function moveFixture(alerts = [30]) {
+  const row = blank({ title: 'Отправить отчёт', date: add(day(), -1), time: '18:00', alerts })
+  const rows = map([row, task])
+  const message = planSuggestion(rows, 'move')
+  const state = { rows, chat: [{ reply: '', keys: [task.id] }, message] }
+  const answer = (text = moveRequest) => quickAnswer(text, rows, cloudContext(state, text).ctx)
+  return { answer, row, rows, message }
+}
+
+test('В ответ на подсказку сигнал в 10:00 означает начало в 10:30 даже после истечения окна', () => {
+  const { answer, rows, row, message } = moveFixture()
+  message.proposal.when = { date: row.date, time: '20:00' }
+  const plan = answer()
+  assert.ok(plan?.rows)
+  assert.deepEqual(
+    plan.rows.map((r) => r.id),
+    [row.id],
+  )
+  const [moved] = plan.rows
+  assert.equal(moved.date, date)
+  assert.equal(moved.time, '10:30')
+  assert.deepEqual(alarms(moved), [new Date(date + 'T10:00').getTime()])
+  assert.match(plan.reply, /напоминание в 10:00/i)
+  assert.match(plan.reply, /10:30/)
+  assert.match(changes(plan, rows), /10:30/)
+  assert.match(changes(plan, rows), /10:00/)
+  assert.equal(row.time, '18:00')
+})
+test('Перенос на послезавтра в 10 утра задаёт время начала', () => {
+  const { answer } = moveFixture()
+  const plan = answer('Можешь перенести её на послезавтра в 10 утра?')
+  assert.ok(plan?.rows)
+  const [moved] = plan.rows
+  assert.equal(moved.date, add(day(), 2))
+  assert.equal(moved.time, '10:00')
+  assert.deepEqual(moved.alerts, [30])
+})
+test('При нескольких карточках или сигналах, изменении или отклонении подсказки перенос требует уточнения', () => {
+  for (const [fixture, change] of [
+    [moveFixture(), ({ message }) => message.keys.push(task.id)],
+    [moveFixture(), ({ message }) => (message.dismissed = true)],
+    [moveFixture(), ({ row }) => (row.time = '19:00')],
+    [moveFixture(), ({ row }) => (row.status = 2)],
+    [moveFixture(), ({ row }) => (row.deleted = true)],
+    [moveFixture([30, 5])],
+  ]) {
+    change?.(fixture)
+    const plan = fixture.answer()
+    assert.ok(plan?.reply)
+    assert.ok(!plan.rows?.length)
+  }
 })

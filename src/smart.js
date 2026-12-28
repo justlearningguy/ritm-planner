@@ -75,6 +75,21 @@ export function cloudContext(state, text, photo) {
       })
   }
   const latest = turns.at(-1)
+  const proposal = latest?.proposal
+  if (proposal?.kind === 'move' && !latest.done) {
+    const item = ctx.items.find((i) => i.key === proposal.target)
+    const [id, origin] = proposal.target.split('@')
+    const row = item && occurrence(state.rows[id], origin)
+    // Only the task is referenced. The user supplies a new time independently of the suggested slot.
+    if (
+      latest.dismissed ||
+      !row ||
+      proposal.zone !== zone() ||
+      ['title', 'date', 'time', 'duration'].some((field) => row[field] !== proposal[field]) ||
+      JSON.stringify(row.alerts) !== JSON.stringify(proposal.alerts)
+    )
+      ctx.recentKeys = []
+  }
   const ids = [
     ...new Set(
       [
@@ -119,13 +134,45 @@ export function quickAnswer(text, rows, ctx) {
   const q = norm(text).trim()
   const relative = q.includes('послезавтра') ? 2 : q.includes('завтра') ? 1 : q.includes('сегодня') ? 0 : null
   const refs = ctx.recentKeys
-  const move = q.match(
-    /^перенеси (?:эту задачу|это напоминание|это событие|ее|его|это) на (сегодня|завтра|послезавтра)(?: (?:в |на )?([01]?\d|2[0-3]):([0-5]\d))?[.!]?$/,
-  )
-  if (move && refs.length === 1 && ctx.items.some((i) => i.key === refs[0])) {
-    const op = { action: 'update', target: refs[0], date: add(day(), relative) }
-    if (move[2]) op.time = move[2].padStart(2, '0') + ':' + move[3]
-    return execute([op], rows, ctx, false, text)
+  const move = q
+    .replace(/[, ]+/g, ' ')
+    .match(
+      /^(?:слушай )?(?:перенеси|(?:можешь |можно )?перенести) (эту задачу|это напоминание|это событие|ее|его|это) на (сегодня|завтра|послезавтра)(.*?)[?!.]*$/,
+    )
+  if (move && !/свободн|куда-нибудь/.test(q)) {
+    const [, subject, when, tail] = move
+    const item = refs.length === 1 && ctx.items.find((i) => i.key === refs[0])
+    if (!item || item.status >= 2 || (subject === 'эту задачу' && item.type !== 'task'))
+      return { reply: 'Какую запись перенести? Уточните название и дату.' }
+    const op = { action: 'update', target: item.key, date: add(day(), relative) }
+    if (!tail) return execute([op], rows, ctx, false, text)
+    const clock = tail.match(
+      /^ (?:утром )?(?:например )?(?:(напоминание|напомни|сигнал) )?(?:в |на )?([01]?\d|2[0-3])(?::([0-5]\d))?(?: утра)?$/,
+    )
+    if (!clock) {
+      if (/^ утром$|напоминание|сигнал/.test(tail))
+        return { reply: 'Уточните время начала задачи и время напоминания.' }
+      return
+    }
+    const [, reminder, hour, minutes = '00'] = clock
+    const time = hour.padStart(2, '0') + ':' + minutes
+    const at = moment({ date: op.date, time, zone: zone() })
+    if (!at || +at <= Date.now() || (tail.includes('утр') && +hour >= 12))
+      return { reply: 'Уточните дату и время в будущем.' }
+    op.time = time
+    if (!reminder) return execute([op], rows, ctx, false, text)
+    if (item.alerts?.length > 1) return { reply: 'У записи несколько напоминаний. Какое из них перенести?' }
+    const lead = item.alerts?.[0] ?? 0
+    const start = at.plus({ minutes: lead })
+    if (day(start) !== op.date || (tail.includes('утром') && start.hour >= 12))
+      return { reply: 'На какое время поставить начало задачи и напоминание?' }
+    op.time = start.toFormat('HH:mm')
+    op.alerts = [lead]
+    const plan = execute([op], rows, ctx, false, text)
+    plan.signalPreview = 'Напоминание в ' + time + ', начало в ' + op.time + '.'
+    plan.reply =
+      'Перенёс «' + item.title + '» на ' + when + '. Напоминание в ' + time + ', начало в ' + op.time + '.'
+    return plan
   }
   if (
     relative !== null &&

@@ -14,7 +14,7 @@
   ],
   "shortcuts": [
     { "name": "Голосовой чат", "url": "./?view=chat" },
-    { "name": "Сегодня", "url": "./?view=today" }
+    { "name": "Задачи", "url": "./?view=all" }
   ],
   "share_target": {
     "action": "./share",

@@ -349,6 +349,7 @@ nav button:hover,
   background: var(--shade);
 }
 nav .selected,
+.bottomNav .selected,
 .selected:hover {
   background: var(--active);
   color: var(--accent);
@@ -394,43 +395,6 @@ main {
   padding: clamp(24px, 4vh, 50px) var(--gap) 22px;
   margin: auto;
 }
-.dayTitle {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 7px;
-}
-.heading .row {
-  gap: 1px;
-  margin-top: 8px;
-}
-.heading span {
-  font-size: 16px;
-  margin-right: 12px;
-  letter-spacing: -0.015em;
-}
-.heading button {
-  min-height: 29px;
-  padding: 5px;
-}
-.heading svg.lucide {
-  width: 17px;
-  height: 17px;
-}
-.demo {
-  font-size: 12px;
-  min-height: 30px;
-  color: var(--muted);
-  background: var(--side);
-  padding: 4px 10px;
-  border-radius: 16px;
-}
-.demo svg.lucide {
-  width: 14px;
-  height: 14px;
-}
 .zonePrompt {
   background: var(--side);
   margin-top: 15px;
@@ -461,14 +425,18 @@ main {
 .warning {
   color: var(--accent);
 }
-.today {
-  display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  gap: clamp(22px, 3vw, 52px);
-  margin-top: clamp(18px, 3vh, 34px);
+.settingsMain ~ .dock {
+  display: contents;
 }
-.list,
-.schedule {
+.settingsMain ~ .dock > :not(dialog) {
+  display: none;
+}
+.taskDate {
+  margin: 22px 0 8px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.list {
   min-width: 0;
 }
 .sectionHead {
@@ -1168,18 +1136,11 @@ footer .danger {
   :root {
     --gap: 24px;
   }
-  .today {
-    gap: 22px;
-    grid-template-columns: 1fr 1fr;
-  }
   .taskMain {
     font-size: 15px;
   }
   .task {
     gap: 10px;
-  }
-  .heading span {
-    font-size: 14px;
   }
 }
 @media (max-height: 800px) {
@@ -1202,9 +1163,6 @@ footer .danger {
   }
   .sectionHead {
     padding-bottom: 5px;
-  }
-  .today {
-    margin-top: 12px;
   }
   .dock {
     padding-block: 7px;
@@ -1318,20 +1276,6 @@ footer .danger {
   h2 {
     font-size: 19px;
   }
-  .today {
-    display: block;
-    margin-top: 12px;
-  }
-  .heading span {
-    margin-right: 0;
-  }
-  .heading .row {
-    gap: 0;
-  }
-  .demo {
-    font-size: 11px;
-    padding: 4px 8px;
-  }
   .zonePrompt {
     gap: 3px;
     padding: 8px 10px;
@@ -1361,9 +1305,6 @@ footer .danger {
   }
   .taskMain small {
     gap: 9px;
-  }
-  .schedule {
-    margin-top: 17px;
   }
   .dock {
     padding-inline: 10px;

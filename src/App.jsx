@@ -1,10 +1,9 @@
 import '@fontsource-variable/onest'
 import { Select, DateField, Time } from './Picker'
-import React, { useEffect, useState, useSyncExternalStore, useRef } from 'react'
+import React, { useEffect, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { DateTime as D } from 'luxon'
 import {
-  Sun,
   Inbox,
   CalendarDays,
   CalendarRange,
@@ -14,7 +13,6 @@ import {
   PanelLeft,
   Search,
   Plus,
-  ChevronLeft,
   ChevronRight,
   Check,
   Clock3,
@@ -55,57 +53,21 @@ import { useAndroidNotifications } from './android'
 import { Settings, foreground } from './Settings'
 import { Editor } from './Editor'
 import { Chat, Composer, share } from './Chat'
-import { Grid, Calendar } from './Calendar'
+import { Calendar } from './Calendar'
 import './style.css'
 const nav = {
   chat: [MessageCircle, 'ИИ-чат'],
-  today: [Sun, 'Сегодня'],
+  settings: [Gear, 'Настройки'],
   calendar: [CalendarDays, 'Календарь'],
   all: [SquareCheckBig, 'Задачи'],
   search: [Search, 'Поиск'],
   project: [Folder, 'Проект'],
-}
-const samples = ['Работа', 'Личное', 'Здоровье']
-function examples() {
-  const at = day(),
-    start = Math.min(18, Math.max(8, D.local().hour - 2)),
-    time = (n) => String(start + n).padStart(2, '0') + ':00'
-  const tasks = [
-    ['Подготовить презентацию', 0, 3, time(0)],
-    ['Согласовать макеты', 0, 2, time(2)],
-    ['Записаться к стоматологу', 2, 0, ''],
-    ['Купить продукты', 1, 1, ''],
-    ['Прочитать главу книги', 1, 0, ''],
-  ]
-  return [
-    ...tasks.map(([title, k, priority, time], i) =>
-      blank({
-        id: 'example' + i,
-        date: at,
-        title,
-        priority,
-        time,
-        status: i === 4 ? 2 : 0,
-        project: 'p' + k,
-        alerts: i === 2 ? [] : time ? [0] : [],
-        demo: true,
-      }),
-    ),
-    ...[
-      ['Планёрка команды', 0, 1, 45],
-      ['Обед с Анной', 1, 3, 60],
-      ['Йога', 2, 5, 60],
-    ].map(([title, tint, n, duration], i) =>
-      blank({ id: 'sample' + i, type: 'event', title, tint, date: at, time: time(n), duration, demo: true }),
-    ),
-  ]
 }
 const minimalTabs = ['chat', 'calendar', 'all']
 const params = new URLSearchParams(location.search)
 function App() {
   const state = useSyncExternalStore(subscribe, get),
     s = state.settings
-  const yesterday = useRef(day())
   const [requestedView, setView] = useState(nav[params.get('view')] ? params.get('view') : 'chat'),
     [modal, setModal] = useState(''),
     [short, collapse] = useState(false),
@@ -116,11 +78,11 @@ function App() {
     [board, kanban] = useState(false),
     [filters, filter] = useState(false),
     [completed, done] = useState(false),
-    [date, pick] = useState(day()),
     [timer, time] = useState(0),
     [subset, setSubset] = useState('tasks'),
     [status, setStatus] = useState('active')
-  const view = s.simple && !minimalTabs.includes(requestedView) ? 'chat' : requestedView
+  const view =
+    s.simple && requestedView !== 'settings' && !minimalTabs.includes(requestedView) ? 'chat' : requestedView
   useEffect(() => {
     if (s.simple) go(view)
   }, [s.simple])
@@ -132,12 +94,8 @@ function App() {
     }
     return false
   }
-  const real = Object.values(state.rows).filter((x) => !x.deleted)
-  const demo = !state.hideExamples && !real.length && view === 'today' && date === day()
-  const rows = demo ? examples() : real
-  const projects = demo
-    ? samples.map((title, i) => ({ id: 'p' + i, title }))
-    : real.filter((x) => x.type === 'project')
+  const rows = Object.values(state.rows).filter((x) => !x.deleted)
+  const projects = rows.filter((x) => x.type === 'project')
   const start = day(),
     all = React.useMemo(() => {
       const single = rows
@@ -151,61 +109,40 @@ function App() {
       return [...single, ...series].sort((a, b) =>
         (a.localDate + a.localTime).localeCompare(b.localDate + b.localTime),
       )
-    }, [state.rows, demo, start, s.tz, now.hour])
-  useEffect(() => {
-    if (yesterday.current !== start) {
-      if (date === yesterday.current) pick(start)
-      yesterday.current = start
-    }
-  }, [start])
+    }, [state.rows, start, s.tz, now.hour])
   const overdue = (x) =>
     x.status < 2 && ((x.deadline && x.deadline < start) || (x.localDate && x.localDate < start))
   const tasks = all.filter((x) => x.type === 'task')
-  const planned = expand(rows, date, date).filter((x) => x.localDate === date && x.status < 3)
-  const agenda = planned.filter((x) => x.type === 'event' || x.localTime)
   const inbox = tasks.filter((x) => !x.date && !x.project)
   const next = all.filter((x) => x.localDate >= start)
   const bells = all
     .filter((x) => x.status < 2 && alarms(x).some((t) => t >= Date.now()))
     .sort((a, b) => alarms(a).find((t) => t >= Date.now()) - alarms(b).find((t) => t >= Date.now()))
-  const activeCount = (list) => list.filter((x) => x.status < 2).length
-  const counts = {
-    today: activeCount(tasks.filter((x) => x.localDate === start)),
-  }
   const close = () => setModal('')
   function go(v) {
     setView(v)
     filter(false)
     kanban(false)
-    pick(day())
     search('')
     done(false)
+    sort('time')
     setSubset('tasks')
     setStatus('active')
     document.querySelector('main')?.scrollTo(0, 0)
   }
   const open = (x) => {
     if (blocked()) return
-    if (x.demo) {
-      toast('Пример дня. Новая личная запись заменит примеры.')
-      x = blank({ ...x, id: uid(), demo: false, project: '' })
-    }
     setModal(x)
   }
   const newTask = () =>
     open(
       blank({
-        date: view === 'today' ? date : '',
         project: view === 'project' ? project : '',
         alerts: subset === 'bells' ? [0] : [],
       }),
     )
   async function change(x, patch, op = uid()) {
     if (blocked()) return
-    if (x.demo) {
-      open({ ...x, ...patch })
-      return
-    }
     const r = edit(get().rows[x.id], x, patch)
     await commit([r], get().rows, op)
     toast(patch.status === 2 ? 'Выполнено' : 'Изменение сохранено', () => undo(op))
@@ -293,7 +230,6 @@ function App() {
   useEffect(() => {
     tick(D.local())
     if (!first) {
-      pick(day())
       foreground()
       onURL(location.href)
       history.replaceState(null, '', './')
@@ -366,26 +302,16 @@ function App() {
       >
         <I />
         <span>{label}</span>
-        {!!counts[v] && <small>{counts[v]}</small>}
+        {v === 'settings' && (state.syncError || Object.keys(state.conflicts).length > 0) && <b>!</b>}
       </button>
     )
   }
-  const isToday = view === 'today',
-    isChat = view === 'chat'
-  const title =
-    view === 'project'
-      ? projects.find((r) => r.id === project)?.title
-      : isToday && date !== start
-        ? cap(fmt(date, 'cccc'))
-        : s.simple && view === 'all'
-          ? 'Задачи'
-          : nav[view][1]
+  const isChat = view === 'chat'
+  const title = view === 'project' ? projects.find((r) => r.id === project)?.title : nav[view][1]
+  const groupDates = view === 'all' && order === 'time' && subset !== 'bells' && !board
+  const taskDate = (x) => x.localDate || x.deadline || ''
   const source =
     {
-      today: [
-        ...planned.filter((x) => x.type === 'task'),
-        ...(date === start ? tasks.filter((x) => x.localDate !== date && overdue(x)) : []),
-      ],
       all: { tasks, inbox, bells, next }[subset],
       search: all,
       project: all.filter((x) => x.project === project),
@@ -406,9 +332,12 @@ function App() {
         .toLowerCase()
         .includes(query.toLowerCase()),
     )
-    .sort((a, b) =>
-      order === 'priority' ? b.priority - a.priority : order === 'name' ? a.title.localeCompare(b.title) : 0,
-    )
+    .sort((a, b) => {
+      if (order === 'priority') return b.priority - a.priority
+      if (order === 'name') return a.title.localeCompare(b.title)
+      if (!groupDates) return 0
+      return (taskDate(a) || '9999-99-99').localeCompare(taskDate(b) || '9999-99-99')
+    })
   async function batchDelete() {
     const items = filtered.filter((x) => (status === 'active' ? x.status < 2 : x.status === +status))
     if (
@@ -436,12 +365,12 @@ function App() {
     const stamp =
       view === 'all' && subset === 'bells'
         ? D.fromMillis(alarms(x).find((t) => t > Date.now()) || 0).toFormat('dd.MM.yyyy HH:mm')
-        : [(!isToday || late) && fmt(x.localDate, 'd MMM yyyy'), x.localTime].filter(Boolean).join(' ')
+        : [!groupDates && fmt(x.localDate, 'd MMM yyyy'), x.localTime].filter(Boolean).join(' ')
     return (
       <div
         className={'task ' + (x.status >= 2 ? 'done ' : '') + (x.tint != null ? 'tint' + x.tint : '')}
         key={key(x)}
-        draggable={!x.demo}
+        draggable
         onDragStart={(e) => e.dataTransfer.setData('text/plain', key(x))}
       >
         {event ? (
@@ -499,21 +428,42 @@ function App() {
             )}
             {x.origin && <Repeat2 />}
             {x.deadline && <span>До {fmt(x.deadline)}</span>}
-            {!isToday && x.place && <span>{x.place}</span>}
+            {x.place && <span>{x.place}</span>}
           </small>
         </button>
         {!!x.priority && <Flag className={'priority p' + x.priority} />}
       </div>
     )
   }
+  function renderRows(items) {
+    if (!groupDates) return items.map(row)
+    const tomorrow = add(start, 1)
+    return items.map((x, i) => {
+      const date = taskDate(x)
+      if (i && date === taskDate(items[i - 1])) return row(x)
+      const label = !date
+        ? 'Без срока'
+        : date === start
+          ? 'Сегодня'
+          : date === tomorrow
+            ? 'Завтра'
+            : cap(fmt(date, 'cccc, d MMMM yyyy'))
+      return (
+        <React.Fragment key={key(x)}>
+          <h3 className="taskDate">{label}</h3>
+          {row(x)}
+        </React.Fragment>
+      )
+    })
+  }
   const list = (
     <section className="list">
       <div className="sectionHead">
         <h2>
-          {isToday || view === 'all' ? 'Задачи' : 'Записи'} <em>{unfinished.length}</em>
+          {view === 'all' ? 'Задачи' : 'Записи'} <em>{unfinished.length}</em>
         </h2>
         <div className="row">
-          {!s.simple && !isToday && (
+          {!s.simple && (
             <Icon
               icon={board ? List : Columns3}
               label={board ? 'Список' : 'Доска'}
@@ -560,7 +510,7 @@ function App() {
               Сохранить фильтр
             </button>
           )}
-          {query && !demo && filtered.length > 0 && (
+          {query && filtered.length > 0 && (
             <button className="danger" onClick={batchDelete}>
               Удалить по фильтру
             </button>
@@ -596,11 +546,11 @@ function App() {
         </div>
       ) : (
         <>
-          {(status === 'active' ? unfinished : filtered.filter((x) => x.status === +status)).map(row)}
+          {renderRows(status === 'active' ? unfinished : filtered.filter((x) => x.status === +status))}
           {!unfinished.length && status === 'active' && (
             <div className="empty">
               <SquareCheckBig />
-              <h3>{query ? 'Ничего не найдено' : isToday ? 'День свободен' : 'Пока нет записей'}</h3>
+              <h3>{query ? 'Ничего не найдено' : 'Пока нет записей'}</h3>
               <p>Добавьте дело вручную или голосом в чате</p>
             </div>
           )}
@@ -609,7 +559,7 @@ function App() {
               <button className="finished" onClick={() => done(!completed)}>
                 {completed ? <ChevronUp /> : <ChevronRight />}Завершённые · {finished.length}
               </button>
-              {completed && finished.map(row)}
+              {completed && renderRows(finished)}
             </>
           )}
         </>
@@ -621,10 +571,6 @@ function App() {
       key={r.id}
       className={view === 'project' && r.id === project ? 'selected' : ''}
       onClick={() => {
-        if (demo) {
-          toast('Пример проекта. Добавьте свой кнопкой «+».')
-          return
-        }
         choose(r.id)
         go('project')
       }}
@@ -636,18 +582,6 @@ function App() {
     </button>
   ))
   const addProject = () => open(blank({ type: 'project' }))
-  const settingsButton = (
-    <button
-      title="Настройки"
-      aria-label="Настройки"
-      aria-haspopup="dialog"
-      onClick={() => setModal('settings')}
-    >
-      <Gear />
-      <span>Настройки</span>
-      {(state.syncError || Object.keys(state.conflicts).length > 0) && <b>!</b>}
-    </button>
-  )
   const activeTab = ['project', 'search'].includes(view) ? 'all' : view
   return (
     <div className={short ? 'app short' : 'app'}>
@@ -671,7 +605,7 @@ function App() {
                 <kbd>⌘ K</kbd>
               </button>
               <hr />
-              {['today', 'calendar', 'all'].map((v) => navButton(v, view))}
+              {['calendar', 'all'].map((v) => navButton(v, view))}
               <hr />
               <div className="projects">
                 <b>Проекты</b>
@@ -681,41 +615,22 @@ function App() {
             </>
           )}
         </nav>
-        <div className="bottomNav">{settingsButton}</div>
+        <div className="bottomNav">{navButton('settings', view)}</div>
       </aside>
       <div className="body">
-        <main className={isChat ? 'chatMain' : ''}>
+        <main className={isChat ? 'chatMain' : view === 'settings' ? 'settingsMain' : ''}>
           <div className="page" key={view === 'project' ? view + project : view}>
-            {isToday ? (
-              <div className="dayTitle">
-                <div className="heading">
-                  <h1>{title}</h1>
-                  <div className="row">
-                    <span>{cap(fmt(date, 'cccc, d MMMM yyyy'))}</span>
-                    <Icon icon={ChevronLeft} label="Предыдущий день" onClick={() => pick(add(date, -1))} />
-                    <Icon icon={ChevronRight} label="Следующий день" onClick={() => pick(add(date, 1))} />
-                  </div>
-                </div>
-                {demo && (
-                  <button className="demo" onClick={() => mutate((st) => (st.hideExamples = true))}>
-                    Пример дня <X />
-                  </button>
+            {['project', 'search'].includes(view) && (
+              <header className="title">
+                <h1>{title}</h1>
+                {view === 'project' && (
+                  <Icon icon={Pencil} label="Изменить проект" onClick={() => open(state.rows[project])} />
                 )}
-              </div>
-            ) : (
-              !isChat &&
-              view !== 'all' && (
-                <header className="title">
-                  <h1>{title}</h1>
-                  {view === 'project' && (
-                    <Icon icon={Pencil} label="Изменить проект" onClick={() => open(state.rows[project])} />
-                  )}
-                </header>
-              )
+              </header>
             )}
             {first && <ZonePrompt change={() => setModal('zone')} />}
             {(!navigator.onLine || state.syncError || !!Object.keys(state.conflicts).length) && (
-              <button className="warning" onClick={() => setModal('settings')}>
+              <button className="warning" onClick={() => go('settings')}>
                 {!navigator.onLine
                   ? 'Офлайн · изменения на устройстве'
                   : state.syncError || 'Конфликт синхронизации'}
@@ -740,24 +655,8 @@ function App() {
                 {!!projects.length && <div className="projectStrip">{projectButtons}</div>}
               </div>
             )}
-            {isToday ? (
-              <div className="today">
-                {list}
-                <section className="schedule">
-                  <div className="sectionHead">
-                    <h2>Расписание</h2>
-                    <div className="row">
-                      <Icon icon={CalendarDays} label="Открыть календарь" onClick={() => go('calendar')} />
-                      <Icon
-                        icon={Plus}
-                        label="Добавить событие"
-                        onClick={() => open(blank({ date, type: 'event' }))}
-                      />
-                    </div>
-                  </div>
-                  <Grid days={[date]} items={agenda} compact {...{ open, change, now }} />
-                </section>
-              </div>
+            {view === 'settings' ? (
+              <Settings {...{ state, setModal }} />
             ) : view === 'calendar' ? (
               <Calendar {...{ rows, open, change, now }} />
             ) : isChat ? (
@@ -767,14 +666,13 @@ function App() {
             )}
           </div>
         </main>
-        <Composer {...{ state, go, blocked, modal, close }} settings={() => setModal('settings')} />
+        <Composer {...{ state, go, blocked, modal, close }} settings={() => go('settings')} />
         <div className="tabs" role="navigation" aria-label="Разделы">
-          {(s.simple ? minimalTabs : ['chat', 'today', 'calendar', 'all']).map((v) => navButton(v, activeTab))}
-          {settingsButton}
+          {minimalTabs.map((v) => navButton(v, activeTab))}
+          {navButton('settings', view)}
         </div>
       </div>
       {modal === 'zone' && <Zone close={close} />}
-      {modal === 'settings' && <Settings {...{ state, close, setModal }} />}
       {modal && typeof modal === 'object' && (
         <Editor
           initial={modal}

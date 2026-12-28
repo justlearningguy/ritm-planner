@@ -172,6 +172,7 @@ export function changes(plan, rows) {
       return [
         old.title + (old.repeat !== 'none' && !edits.length ? ' · вся серия' : ''),
         diff(old, r),
+        plan.signalPreview,
         ...edits,
       ]
         .filter(Boolean)

@@ -125,3 +125,21 @@
   background: transparent;
   color: var(--accent);
 }
+.settingsPage {
+  max-width: 660px;
+  margin: 0 auto 40px;
+}
+.settingsPage h1 {
+  margin-bottom: 20px;
+}
+.settingsPage .settingsPanel {
+  gap: 14px;
+}
+.settingsPanel details > small {
+  display: block;
+  margin: 8px 0;
+}
+.settingsPanel details,
+.settingsPanel form {
+  overflow-wrap: anywhere;
+}

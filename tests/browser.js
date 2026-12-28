@@ -47,6 +47,12 @@ try {
     await input.fill(s)
     await input.press('Enter')
   }
+  const checkSettings = async () => {
+    assert.equal(await btn('Настройки').getAttribute('aria-current'), 'page')
+    await page.getByRole('heading', { name: 'Настройки', exact: true }).waitFor()
+    assert.equal(await page.locator('dialog[open]').count(), 0)
+    assert.equal(await input.isVisible(), false)
+  }
   const checkTabs = async (labels) => {
     const tabs = page.locator('.tabs button')
     assert.deepEqual(await tabs.allInnerTexts(), labels)
@@ -70,8 +76,9 @@ try {
       'Подписи вкладок должны помещаться в кнопки',
     )
     await btn('Настройки').click()
+    await checkSettings()
     await page.getByLabel(/Простой режим/).waitFor()
-    await btn('Закрыть').click()
+    await btn('ИИ-чат').click()
   }
   await page.getByText(/Ваш пояс/).waitFor()
   assert.equal(await page.locator('main h1').count(), 0)
@@ -79,8 +86,8 @@ try {
   assert.equal(await input.evaluate((el) => getComputedStyle(el).outlineStyle), 'none')
   await page.keyboard.press('Tab')
   assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'solid')
-  await btn('Сегодня').click()
-  await text('Пример дня').waitFor()
+  assert.equal(await btn('Сегодня').count(), 0)
+  await btn('Задачи').click()
   assert.equal(await page.locator('.landscape').count(), 0)
   const addTask = page.getByRole('button', { name: 'Добавить задачу', exact: true })
   assert.equal(await addTask.count(), 1)
@@ -116,6 +123,19 @@ try {
   await page.locator('.result').filter({ hasText: 'Проверить счёт' }).waitFor()
   await btn('Задачи').click()
   await text('Проверить счёт').waitFor()
+  await send('Добавь задачу сегодня в 18 проверить почту')
+  await page
+    .locator('.result')
+    .filter({ hasText: /Проверить почту/i })
+    .waitFor()
+  await btn('Задачи').click()
+  assert.deepEqual(await page.locator('.list h3').allInnerTexts(), ['Сегодня', 'Завтра', 'Без срока'])
+  assert.deepEqual(await page.locator('.taskMain > span').allInnerTexts(), [
+    'Проверить почту',
+    'Купить молоко',
+    'Проверить счёт',
+  ])
+  await btn('ИИ-чат').click()
   await ctx.setOffline(true)
   await page.reload()
   await btn('Задачи').click()
@@ -132,6 +152,7 @@ try {
   await text('Проверить оплату').waitFor()
   console.log('Офлайн-перезагрузка, изменение и завершение задачи')
   await btn('Настройки').click()
+  await checkSettings()
   await click('Голос и ИИ')
   await click('Подключить')
   await page.getByText(/Введите ключ Gemini API/).waitFor()
@@ -148,27 +169,27 @@ try {
   await click('Синхронизация')
   await page.getByLabel(/Синхронизировать задачи/).click()
   await page.getByText(/Последний обмен/).waitFor()
-  await btn('Закрыть').click()
+  await btn('ИИ-чат').click()
   const data = await fetch(base + '/api/sync', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test-session' },
     body: '{"changes":[]}',
   }).then((r) => r.json())
-  assert.equal(data.items.length, 2)
+  assert.equal(data.items.length, 3)
   assert.equal(data.items.find((i) => i.row.title === 'Проверить оплату').row.status, 2)
   console.log('Записи выгружены на тестовый сервер один раз')
   await btn('Настройки').click()
   assert.equal(
     await page
-      .locator('dialog')
+      .locator('main')
       .getByText(/Расход, цены и лимиты|Whisper/)
       .count(),
     0,
   )
-  assert.equal(await page.locator('dialog details[open]').count(), 0)
+  assert.equal(await page.locator('main details[open]').count(), 0)
   await click('Голос и ИИ')
-  assert.equal(await page.locator('dialog details').first().locator('input[type=checkbox]').count(), 0)
-  await btn('Закрыть').click()
+  assert.equal(await page.locator('main details').first().locator('input[type=checkbox]').count(), 0)
+  await btn('ИИ-чат').click()
   let tries = 0
   await page.route('**/api/gemini', async (route) => {
     const body = route.request().postDataJSON()
@@ -198,6 +219,7 @@ try {
   await click('Архив аудио')
   await click('Распознать в черновик')
   await page.getByText(/Лимит Gemini/).waitFor()
+  await btn('ИИ-чат').click()
   await btn('Настройки').click()
   await click('Голос и ИИ')
   await click('Архив аудио')
@@ -212,7 +234,7 @@ try {
   assert.equal(await page.getByText('Проверить голос', { exact: true }).count(), 1)
   console.log('Синтетический микрофон — удержание, отпускание, ошибка, повтор с сохранённым звуком')
   await page.setViewportSize({ width: 390, height: 844 })
-  await btn('Сегодня').click()
+  await btn('Календарь').click()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await btn('Календарь').click()
   for (const mode of ['Месяц', 'Неделя', 'Список', 'День']) {
@@ -222,7 +244,7 @@ try {
   console.log('Мобильная ширина и виды календаря')
   for (const width of [360, 320]) {
     await page.setViewportSize({ width, height: 640 })
-    await checkTabs(['ИИ-чат', 'Сегодня', 'Календарь', 'Задачи', 'Настройки'])
+    await checkTabs(['ИИ-чат', 'Календарь', 'Задачи', 'Настройки'])
   }
   await btn('Задачи').click()
   await btn('Поиск').click()
@@ -246,8 +268,8 @@ try {
   await page.locator('aside').getByRole('button', { name: 'Отпуск' }).click()
   await page.getByRole('heading', { name: 'Отпуск' }).waitFor()
   console.log('Вкладки 320 и 360, поиск, создание и изменение проекта, переход в боковую панель')
-  await btn('Сегодня').click()
-  await btn('Добавить событие').click()
+  await btn('Календарь').click()
+  await btn('Новое событие').click()
   const form = page.locator('dialog')
   await form.getByLabel('Название').fill('Встреча')
   await btn('Розовый').click()
@@ -280,12 +302,12 @@ try {
     .locator('.result')
     .filter({ hasText: /Встреча.*16:45.*16:30/ })
     .waitFor()
-  await btn('Сегодня').click()
+  await btn('Календарь').click()
   await page
     .locator('.block')
     .filter({ hasText: /Встреча.*16:45/ })
     .waitFor()
-  await btn('Следующий день').click()
+  await btn('Далее').click()
   await page
     .locator('.block')
     .filter({ hasText: /Встреча.*11:00/ })
@@ -293,7 +315,7 @@ try {
   await btn('ИИ-чат').click()
   await page.locator('.exchange').last().getByText('Отменить', { exact: true }).click()
   await page.getByText('Действие отменено', { exact: false }).first().waitFor()
-  await btn('Сегодня').click()
+  await btn('Календарь').click()
   await page
     .locator('.block')
     .filter({ hasText: /Встреча.*11:00/ })
@@ -307,7 +329,7 @@ try {
   await btn('Настройки').click()
   await page.getByLabel(/Простой режим/).click()
   await page.locator('nav button').nth(2).filter({ hasText: 'Задачи' }).waitFor()
-  await btn('Закрыть').click()
+  await btn('ИИ-чат').click()
   assert.deepEqual(await page.locator('nav button').allInnerTexts(), ['ИИ-чат', 'Календарь', 'Задачи'])
   await page.keyboard.press('Control+k')
   await page.locator('.chatMain').waitFor()

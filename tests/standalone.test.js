@@ -94,3 +94,31 @@ test('Для прямой диктовки требуется ключ теку�
   assert.equal(state.voiceLive, false)
   assert.throws(() => pages.openLive(), /недоступ/)
 })
+
+test('Сохранение проверенного ключа между запусками, отказ при замене, удаление без запросов', async () => {
+  let saved = ''
+  const vault = {
+    read: async () => saved,
+    save: async (v) => {
+      saved = v
+    },
+    clear: async () => {
+      saved = ''
+    },
+  }
+  const a = standaloneSession(async () => list(), true, vault)
+  await a.api('gemini-key', { key, remember: true })
+  assert.equal(saved, key)
+  const bad = standaloneSession(async () => new Response('', { status: 403 }), true, vault)
+  await assert.rejects(bad.api('gemini-key', { key: 'another-invalid-key', remember: true }))
+  assert.equal(saved, key)
+  const b = standaloneSession(() => assert.fail('Запуск должен работать офлайн'), true, vault)
+  await b.restore()
+  assert.equal((await b.api('status')).ai, true)
+  const st = { settings: {} }
+  b.apply(st)
+  assert.ok(!JSON.stringify(st).includes(key))
+  await b.api('forget-key')
+  assert.equal(saved, '')
+  assert.equal((await b.api('status')).ai, false)
+})
