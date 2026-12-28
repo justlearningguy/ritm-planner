@@ -1,0 +1,31 @@
+{
+  "name": "ritm-planner",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && node scripts/cache.js",
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "npm run build && npm start",
+    "test": "node --test tests/*.test.js",
+    "e2e": "node tests/browser.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/onest": "^6.0.1",
+    "express": "^5",
+    "idb": "^8",
+    "lucide-react": "^0.577.0",
+    "luxon": "^3",
+    "react": "^19",
+    "react-dom": "^19",
+    "web-push": "^3",
+    "ws": "^8.23.4",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "pngjs": "^7",
+    "prettier": "^3",
+    "vite": "^7"
+  }
+}
