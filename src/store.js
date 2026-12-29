@@ -61,6 +61,7 @@ export const media = async (id, blob) => {
 export async function mutate(fn) {
   const tx = (await db).transaction('state', 'readwrite')
   const st = { ...fresh(), ...(await tx.store.get(1)) }
+  delete st.settings.simple
   delete st.settings.toggle
   delete st.settings.ai
   delete st.settings.engine

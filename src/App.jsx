@@ -68,7 +68,7 @@ const params = new URLSearchParams(location.search)
 function App() {
   const state = useSyncExternalStore(subscribe, get),
     s = state.settings
-  const [requestedView, setView] = useState(nav[params.get('view')] ? params.get('view') : 'chat'),
+  const [view, setView] = useState(nav[params.get('view')] ? params.get('view') : 'chat'),
     [modal, setModal] = useState(''),
     [short, collapse] = useState(false),
     [now, tick] = useState(D.local()),
@@ -81,11 +81,6 @@ function App() {
     [timer, time] = useState(0),
     [subset, setSubset] = useState('tasks'),
     [status, setStatus] = useState('active')
-  const view =
-    s.simple && requestedView !== 'settings' && !minimalTabs.includes(requestedView) ? 'chat' : requestedView
-  useEffect(() => {
-    if (s.simple) go(view)
-  }, [s.simple])
   const first = !s.tz || s.detected !== detected()
   const blocked = () => {
     if (first) {
@@ -266,7 +261,7 @@ function App() {
       if (modal) return
       if ((e.metaKey || e.ctrlKey) && e.code === 'KeyK') {
         e.preventDefault()
-        if (!s.simple) go('search')
+        go('search')
       }
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return
       if (e.code === 'KeyN' && !e.metaKey && !e.ctrlKey && view !== 'calendar') newTask()
@@ -413,7 +408,7 @@ function App() {
                 {fmt(x.window.start)} – {fmt(x.window.end)}
               </span>
             )}
-            {!s.simple && p && (
+            {p && (
               <span style={{ '--color': colors[projects.indexOf(p) % 5] }}>
                 <i />
                 {p.title}
@@ -463,20 +458,16 @@ function App() {
           {view === 'all' ? 'Задачи' : 'Записи'} <em>{unfinished.length}</em>
         </h2>
         <div className="row">
-          {!s.simple && (
-            <Icon
-              icon={board ? List : Columns3}
-              label={board ? 'Список' : 'Доска'}
-              onClick={() => kanban(!board)}
-            />
-          )}
-          {!s.simple && (
-            <Icon icon={SlidersHorizontal} label="Фильтры и сортировка" onClick={() => filter(!filters)} />
-          )}
+          <Icon
+            icon={board ? List : Columns3}
+            label={board ? 'Список' : 'Доска'}
+            onClick={() => kanban(!board)}
+          />
+          <Icon icon={SlidersHorizontal} label="Фильтры и сортировка" onClick={() => filter(!filters)} />
           <Icon icon={Plus} label="Добавить задачу" onClick={newTask} />
         </div>
       </div>
-      {!s.simple && (filters || view === 'search') && (
+      {(filters || view === 'search') && (
         <div className="row wrap filter">
           <input
             autoFocus
@@ -594,26 +585,20 @@ function App() {
           />
         </div>
         <nav>
-          {s.simple ? (
-            minimalTabs.map((v) => navButton(v, view))
-          ) : (
-            <>
-              {navButton('chat', view)}
-              <button onClick={() => go('search')} title="Поиск">
-                <Search />
-                <span>Поиск</span>
-                <kbd>⌘ K</kbd>
-              </button>
-              <hr />
-              {['calendar', 'all'].map((v) => navButton(v, view))}
-              <hr />
-              <div className="projects">
-                <b>Проекты</b>
-                <Icon icon={Plus} label="Добавить проект" onClick={addProject} />
-              </div>
-              {projectButtons}
-            </>
-          )}
+          {navButton('chat', view)}
+          <button onClick={() => go('search')} title="Поиск">
+            <Search />
+            <span>Поиск</span>
+            <kbd>⌘ K</kbd>
+          </button>
+          <hr />
+          {['calendar', 'all'].map((v) => navButton(v, view))}
+          <hr />
+          <div className="projects">
+            <b>Проекты</b>
+            <Icon icon={Plus} label="Добавить проект" onClick={addProject} />
+          </div>
+          {projectButtons}
         </nav>
         <div className="bottomNav">{navButton('settings', view)}</div>
       </aside>
@@ -641,7 +626,7 @@ function App() {
                 Фокус · {Math.max(0, Math.ceil((timer - Date.now()) / 1000))} с · Стоп
               </button>
             )}
-            {!s.simple && view === 'all' && (
+            {view === 'all' && (
               <div className="taskTools">
                 <div className="row">
                   <button onClick={() => go('search')}>

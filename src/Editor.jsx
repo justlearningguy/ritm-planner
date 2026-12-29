@@ -265,7 +265,7 @@ export function Editor({ initial, close, focus }) {
             </label>
           </>
         )}
-        {!snapshot.settings.simple && x.type !== 'fact' && (
+        {x.type !== 'fact' && (
           <label>
             {x.type === 'project' ? 'Родительский проект' : 'Проект / список'}
             <Select {...field('project')}>
@@ -361,7 +361,7 @@ export function Editor({ initial, close, focus }) {
                 </button>
               </>
             )}
-            {!snapshot.settings.simple && task && <Icon icon={Timer} label="Фокус" onClick={() => focus(x)} />}
+            {task && <Icon icon={Timer} label="Фокус" onClick={() => focus(x)} />}
           </div>
         )}
         <footer>

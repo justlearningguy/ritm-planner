@@ -86,8 +86,8 @@ export function cloudContext(state, text, photo) {
     state.settings &&
     /настрой|тем[уыа]|режим|зву[кч]|пояс|отлож|модел|интерфейс|брифинг|подсказк/i.test(text)
   ) {
-    const { dark = false, simple = false, sound, delay, tz, model } = state.settings
-    ctx.settings = { dark, simple, sound, delay, tz, model }
+    const { dark = false, sound, delay, tz, model } = state.settings
+    ctx.settings = { dark, sound, delay, tz, model }
     if (/брифинг|подсказк/i.test(text))
       Object.assign(ctx.settings, {
         briefing: state.settings.briefing ?? '08:00',

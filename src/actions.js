@@ -26,7 +26,6 @@ const preferences = z
     suggestions: z.boolean(),
     briefing: z.enum(['off', '07:00', '08:00', '09:00', '10:00', '11:00']),
     dark: z.boolean(),
-    simple: z.boolean(),
     sound: z.boolean(),
     delay: z.int().min(1).max(1440),
     tz: z.string().refine(IANAZone.isValidZone),
@@ -38,7 +37,6 @@ const labels = {
   suggestions: 'Подсказки в свободное время',
   briefing: 'Утренний брифинг',
   dark: 'Тёмная тема',
-  simple: 'Простой режим',
   sound: 'Звук уведомлений',
   delay: 'Отложить на',
   tz: 'Часовой пояс',
@@ -176,12 +174,11 @@ export function direct(text, state, ctx, offline) {
       state,
     )
   }
-  const toggle = q.match(/^(включи|выключи|отключи) (темную тему|простой режим|звук уведомлений)$/)
+  const toggle = q.match(/^(включи|выключи|отключи) (темную тему|звук уведомлений)$/)
   if (toggle)
     return settingsPlan(
       {
-        [{ 'темную тему': 'dark', 'простой режим': 'simple', 'звук уведомлений': 'sound' }[toggle[2]]]:
-          toggle[1] === 'включи',
+        [{ 'темную тему': 'dark', 'звук уведомлений': 'sound' }[toggle[2]]]: toggle[1] === 'включи',
       },
       state,
     )

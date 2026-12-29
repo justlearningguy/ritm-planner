@@ -233,7 +233,6 @@ export function restore(b) {
     .object({
       tz: z.string().refine((v) => IANAZone.isValidZone(v)),
       dark: z.boolean(),
-      simple: z.boolean(),
       briefing: z.enum(['off', '07:00', '08:00', '09:00', '10:00', '11:00']),
       suggestions: z.boolean(),
       sound: z.boolean(),

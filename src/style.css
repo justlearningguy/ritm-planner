@@ -1427,16 +1427,6 @@ html:not([data-pointer]) .composer textarea:focus-visible {
 .chatMain .messages:has(.intro) {
   max-width: 100%;
 }
-.simpleMode {
-  padding: 13px 12px;
-  background: var(--side);
-  border-radius: 12px;
-}
-.simpleMode small {
-  display: block;
-  margin-top: 3px;
-  font-size: 13px;
-}
 .composer textarea {
   padding-left: 9px;
 }

@@ -1,4 +1,4 @@
-import { Bell, Cloud, Database, Globe2, Moon, Sun, AudioLines, ChevronDown, LayoutGrid } from 'lucide-react'
+import { Bell, Cloud, Database, Globe2, Moon, Sun, AudioLines, ChevronDown } from 'lucide-react'
 import './settings.css'
 import { android } from './android'
 import { notificationFor } from './notifications'
@@ -248,13 +248,6 @@ export function Settings({ state, setModal }) {
             <span>{s.dark ? 'Светлая' : 'Тёмная'} тема</span>
             <span className="themeSample" aria-hidden="true" />
           </button>
-          <label>
-            <LayoutGrid />
-            <span>
-              Простой режим<small>Чат, календарь и задачи</small>
-            </span>
-            <input type="checkbox" checked={!!s.simple} onChange={(e) => prefs({ simple: e.target.checked })} />
-          </label>
         </div>
         <details>
           <summary>
