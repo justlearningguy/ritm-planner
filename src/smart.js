@@ -18,7 +18,9 @@ export function cloudContext(state, text, photo) {
         group.sort((a, b) => a.time.localeCompare(b.time)).forEach((r, i) => known.set(r.id, i + 1))
     }
   const follow = !photo && continuing(state, text)
-  const turns = state.chat
+  const last = state.chat.at(-1)
+  const chat = last?.failed && last.text === text ? state.chat.slice(0, -1) : state.chat
+  const turns = chat
     .filter(
       (m) =>
         (!follow || (!m.auto && !m.alarm)) &&
@@ -43,8 +45,26 @@ export function cloudContext(state, text, photo) {
         : [])
     ).slice(0, 16),
   }))
-  const recent = follow ? [] : history.at(-1)?.keys || []
-  const ctx = context(rows, text, !!photo, recent)
+  // A hidden exchange breaks references. A retry of the same request keeps its original context.
+  const latest = turns.at(-1) === chat.at(-1) ? turns.at(-1) : undefined
+  const recent = follow || !latest ? [] : history.at(-1)?.keys || []
+  const older = turns.at(-2)
+  const linked =
+    !photo &&
+    !follow &&
+    latest &&
+    !recent.length &&
+    older &&
+    older === chat.at(-2) &&
+    !older.dismissed &&
+    !older.proposal &&
+    /(?:^|[^а-яё])(?:он[аои]?|е[её]|его|их|них|не[йё]|нему|это[йту]?|эту|эти|ими|ним|предыдущ[а-я]+)(?![а-яё])/i.test(
+      text,
+    )
+  const previous = linked ? history.at(-2).keys.slice(0, 8) : []
+  const ctx = context(rows, text, !!photo, [...recent, ...previous])
+  // Only direct references can drive local changes.
+  ctx.recentKeys = recent
   ctx.calendar = calendarFacts()
   if (follow) {
     ctx.items = []
@@ -74,7 +94,6 @@ export function cloudContext(state, text, photo) {
         suggestions: state.settings.suggestions !== false,
       })
   }
-  const latest = turns.at(-1)
   const proposal = latest?.proposal
   if (proposal?.kind === 'move' && !latest.done) {
     const item = ctx.items.find((i) => i.key === proposal.target)
@@ -108,7 +127,7 @@ export function cloudContext(state, text, photo) {
   }
   ctx.history = history.map(({ keys, ...turn }, i) => ({
     ...turn,
-    keys: i >= history.length - 2 ? keys : undefined,
+    keys: i === history.length - 1 ? ctx.recentKeys : i === history.length - 2 ? previous : undefined,
   }))
   for (const item of ctx.items) {
     const r = state.rows[item.key.split('@')[0]]
@@ -142,6 +161,13 @@ export function quickAnswer(text, rows, ctx) {
   if (move && !/свободн|куда-нибудь/.test(q)) {
     const [, subject, when, tail] = move
     const item = refs.length === 1 && ctx.items.find((i) => i.key === refs[0])
+    const previous = ctx.history?.at(-2)?.keys
+    if (
+      !refs.length &&
+      previous?.length === 1 &&
+      ctx.items.some((i) => i.key === previous[0] && !(i.status >= 2))
+    )
+      return
     if (!item || item.status >= 2 || (subject === 'эту задачу' && item.type !== 'task'))
       return { reply: 'Какую запись перенести? Уточните название и дату.' }
     const op = { action: 'update', target: item.key, date: add(day(), relative) }

@@ -21,7 +21,7 @@ export function standaloneSession(fetcher = fetch, android = false, vault) {
     delete state.syncError
   }
 
-  async function api(path, body = {}) {
+  async function api(path, body = {}, onRetry) {
     if (path === 'forget-key') {
       await vault.clear()
       key = ''
@@ -56,7 +56,7 @@ export function standaloneSession(fetcher = fetch, android = false, vault) {
     if (path === 'gemini') {
       if (!key) throw Error('Подключите Gemini в настройках «Голос и ИИ».')
       const { gemini } = await import('../gemini.js')
-      return gemini(body, fetcher, key)
+      return gemini(body, fetcher, key, onRetry)
     }
     throw Error('Для этой функции нужен сервер Ритма.')
   }

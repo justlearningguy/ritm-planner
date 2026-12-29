@@ -142,13 +142,13 @@ export function undo(op) {
     for (const msg of s.chat) if (msg.id === entry.op) msg.undone = true
   })
 }
-export async function api(path, body) {
-  if (session) return session.api(path, body)
+export async function api(path, body, onRetry) {
+  if (session) return session.api(path, body, onRetry)
   const r = await fetch('/api/' + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(path === 'gemini' && !body.audio && !body.photo ? 30000 : 90000),
+    signal: AbortSignal.timeout(path === 'gemini' && !body.audio && !body.photo ? 190000 : 90000),
   })
   const data = await r.json()
   if (!r.ok) throw Error(data.error || 'Ошибка сервера')

@@ -159,6 +159,27 @@ export function parse(text, now = D.local()) {
   }
 }
 const colorNames = ['purple', 'orange', 'green', 'blue', 'pink', 'red', 'auto']
+function requestedDays(q, today) {
+  const dates = new Set()
+  const weekday = D.fromISO(today).weekday
+  const days = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье']
+  for (const [, word] of q.matchAll(
+    /(?:^|[^а-я])(сегодня|завтра|послезавтра|понедельник|вторник|сред[ау]|четверг|пятниц[ау]|суббот[ау]|воскресенье)(?![а-я])/g,
+  )) {
+    const relative = ['сегодня', 'завтра', 'послезавтра'].indexOf(word)
+    const target = days.indexOf(word.replace(/у$/, 'а')) + 1
+    const offset = relative >= 0 ? relative : (target - weekday + 7) % 7
+    dates.add(add(today, offset))
+  }
+  for (const [, qty] of q.matchAll(
+    /через (?:(\d{1,2}|один|два|три|четыре|пять|шесть|семь) (?:день|дня|дней)|день)(?![а-я0-9])/g,
+  )) {
+    const n = !qty || qty === 'один' ? 1 : Number(qty) || hours.indexOf(qty)
+    if (n > 0 && n <= 60) dates.add(add(today, n))
+  }
+  return dates
+}
+
 export function context(rows, text, photo = false, recentKeys = []) {
   const now = day(),
     q = norm(text)
@@ -182,8 +203,11 @@ export function context(rows, text, photo = false, recentKeys = []) {
     )
     .slice(0, 12)
     .map((r) => r.title)
+  const dates = photo ? new Set() : requestedDays(q, now)
   const broad =
     photo ||
+    (dates.size > 0 &&
+      /^(?:а |и )(?:на |в |во )?\S+$|пар[аыуе]|урок|лекци|заняти|окно|календар|врем[яе]|событи/.test(q)) ||
     /план|расписан|дела|на сегодня|что |свобод|занят|перенеси|найди|задачи|покажи|встречи|напоминания|исправь|обзор|ранее|первую|вторую/.test(
       q,
     )
@@ -215,17 +239,20 @@ export function context(rows, text, photo = false, recentKeys = []) {
   const score = (x) =>
     (recentKeys.includes(key(x)) ? 100 : 0) +
     (photo && x.lesson && x.localDate >= now ? 20 : 0) +
+    (dates.has(x.localDate) ? 15 : 0) +
     (matches(x) ? 10 : 0) +
     (x.localDate === now || x.localDate === add(now, 1) ? 5 : 0)
   const tasks = list
     .filter(
       (x) =>
         recentKeys.includes(key(x)) ||
-        matches(x) ||
+        (matches(x) && (!dates.size || editing || dates.has(x.localDate))) ||
         (x.status < 2 &&
           (photo ||
             ((broad || editing) &&
-              (!x.date || (x.localDate >= now && x.localDate <= add(now, /недел/.test(q) ? 7 : 1)))))),
+              (dates.size
+                ? dates.has(x.localDate)
+                : !x.date || (x.localDate >= now && x.localDate <= add(now, /недел/.test(q) ? 7 : 1)))))),
     )
     .sort((a, b) => score(b) - score(a))
     .slice(0, photo ? 80 : broad ? 48 : 20)

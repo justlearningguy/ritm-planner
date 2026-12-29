@@ -294,12 +294,19 @@ export function Composer({ state, go, blocked, settings, modal, close }) {
         const { ctx } = requestContext
         const img = photo && (await media(photo))
         if (photo && !img) throw Error('Прикрепите снимок повторно')
-        const data = await api('gemini', {
-          text,
-          ctx,
-          model: cfg.model,
-          photo: img ? { mimeType: img.type, data: await base64(img) } : null,
-        })
+        const data = await api(
+          'gemini',
+          {
+            text,
+            ctx,
+            model: cfg.model,
+            photo: img ? { mimeType: img.type, data: await base64(img) } : null,
+          },
+          () =>
+            toast(
+              cfg.model === 'auto' ? 'Повторяю запрос с другой моделью Gemini…' : 'Повторяю запрос к Gemini…',
+            ),
+        )
         if (capture) {
           const result = entries(data.operations, start.rows)
           const note = [result.note, data.question].filter(Boolean).join(' ')

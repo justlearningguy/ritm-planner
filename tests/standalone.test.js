@@ -70,7 +70,7 @@ test('Текст и запись передаются через общий ад
         customVocabulary: ['Вуз'],
       })
     } else {
-      assert.match(url, /gemini-3.1-flash-lite:generateContent$/)
+      assert.match(url, /gemini-3.1-flash-lite:streamGenerateContent\?alt=sse$/)
       assert.equal(JSON.parse(part.text).request, 'Завтра')
     }
     return Response.json({ candidates: [{ content: { parts: [{ text: 'Ответ' }] } }] })

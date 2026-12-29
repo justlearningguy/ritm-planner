@@ -186,3 +186,57 @@ test('При нескольких карточках или сигналах, и
     assert.ok(!plan.rows?.length)
   }
 })
+
+test('Уточнение после ответа без карточки сохраняет ссылку для Gemini без автоматического выбора', () => {
+  const row = blank({ title: 'Тренировка', date: add(day(), 4), time: '10:00', duration: 90 })
+  const rows = map([row])
+  const chat = [
+    { text: 'Покажи тренировку', reply: '', keys: [row.id] },
+    { text: 'Когда лучше её провести?', reply: 'Утром.' },
+  ]
+  for (const text of ['А сколько она длится?', 'Перенеси эту задачу на завтра']) {
+    const { ctx } = cloudContext({ rows, chat }, text)
+    assert.deepEqual(ctx.recentKeys, [])
+    assert.equal(ctx.items[0]?.key, row.id)
+    assert.deepEqual(ctx.history[0].keys, [row.id])
+    assert.equal(quickAnswer(text, rows, ctx), undefined)
+  }
+  assert.deepEqual(cloudContext({ rows, chat }, 'Привет').ctx.items, [])
+})
+
+test('Скрытая реплика разрывает ссылку, повтор той же ошибки сохраняет её', () => {
+  const rows = map([task])
+  const first = { reply: '', keys: [task.id] }
+  const failed = { text: moveRequest, failed: true, reply: 'Ошибка' }
+  for (const last of [
+    { private: true, reply: '' },
+    { undone: true, reply: '' },
+    { ...failed, text: 'Другая тема' },
+  ]) {
+    const { ctx } = cloudContext({ rows, chat: [first, last] }, moveRequest)
+    assert.deepEqual(ctx.recentKeys, [])
+    assert.ok(!quickAnswer(moveRequest, rows, ctx)?.rows)
+  }
+  const { ctx } = cloudContext({ rows, chat: [first, failed] }, moveRequest)
+  assert.deepEqual(ctx.recentKeys, [task.id])
+})
+
+test('Запрос на конкретный день получает расписание только за этот день', () => {
+  const dates = Array.from({ length: 8 }, (_, offset) => add(day(), offset))
+  const rows = map(dates.map((date) => blank({ type: 'event', title: 'Алгебра', time: '09:00', date })))
+  const weekday = new Intl.DateTimeFormat('ru', { weekday: 'long' }).format(new Date(dates[5] + 'T12:00'))
+  for (const [q, offset] of [
+    ['Какие у меня пары послезавтра и есть ли окно между ними?', 2],
+    ['А послезавтра?', 2],
+    ['Покажи расписание через 4 дня', 4],
+    ['Покажи расписание через четыре дня', 4],
+    ['Какие у меня занятия, если день — ' + weekday + '?', 5],
+  ]) {
+    const { ctx } = cloudContext({ rows, chat: [] }, q)
+    assert.deepEqual(
+      ctx.items.map((i) => i.date),
+      [dates[offset]],
+      q,
+    )
+  }
+})
